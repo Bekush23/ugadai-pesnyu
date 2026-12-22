@@ -1,0 +1,86 @@
+/* Работа с названиями и треками. Только чистые функции: без DOM и сети — их легко тестировать. */
+
+export function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.random() * (i + 1) | 0;
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* Приводим строку к простому виду: маленькие латинские буквы, цифры и пробелы */
+export function norm(s) {
+  return String(s || "").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ").replace(/\$/g, "s").replace(/!/g, "i").replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+export function hasWords(hay, needle) { return (" " + norm(hay) + " ").includes(" " + norm(needle) + " "); }
+export function startsWithArtist(hay, needle) { return (norm(hay) + " ").startsWith(norm(needle) + " "); }
+
+/* Красивое название трека для показа: без «(Remastered)», «(feat. …)», «- Single Version» и т.п. */
+export function cleanTitle(t) {
+  return String(t || "")
+    .replace(/\s*[\(\[][^\)\]]*\b(remaster(ed)?|feat\.?|ft\.?|with|version|from|mono|stereo|single|soundtrack|original|motion picture|bonus|anniversary|edition|deluxe)\b[^\)\]]*[\)\]]/gi, "")
+    .replace(/\s+-\s+.*\b(remaster(ed)?|version|mono|stereo|single|from|soundtrack|original|motion picture)\b.*$/i, "")
+    .replace(/\s{2,}/g, " ").trim();
+}
+/* Ключ названия: по нему ищем дубли и проверяем ответ */
+export function titleKey(t) {
+  return norm(cleanTitle(t).replace(/[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+-\s+.*$/, ""));
+}
+
+/* Фильтр мусорных версий: karaoke, live, remix и т.п. */
+const BAD_EXTRA = /remix|\bmix\b|\blive\b|acoustic|instrumental|karaoke|demo|\bcover\b|sped|slowed|\b8d\b|reprise|commentary|cappella|unplugged|session|rehearsal|stripped|orchestral|extended|\bclub\b|\bdub\b|\bedit\b|piano|lullaby|chopped|screwed|clean|rework|re-?recorded/i;
+const BAD_TITLE = /karaoke|tribute|in the style of|originally performed|made famous|^(intro|outro|interlude|skit)\b|\b(skit|interlude)\b/i;
+const BAD_COLL = /karaoke|tribute|originally performed|made famous|in the style of|\blive (at|from|in|on)\b|\(live\)|\[live\]|- live\b|\blive$|unplugged|lullab|workout|8-bit|piano|kidz bop|cover/i;
+
+/* r — «сырой» результат iTunes API */
+export function isGood(r) {
+  if (!r || r.wrapperType !== "track" || r.kind !== "song" || !r.previewUrl) return false;
+  const t = r.trackName || "";
+  if (BAD_TITLE.test(t)) return false;
+  const extras = (t.match(/[\(\[][^\)\]]*[\)\]]/g) || []).join(" ") + " " + t.split(/\s+-\s+/).slice(1).join(" ");
+  if (BAD_EXTRA.test(extras)) return false;
+  if (BAD_COLL.test(r.collectionName || "")) return false;
+  return true;
+}
+export const yearOf = r => parseInt(String(r.releaseDate || "").slice(0, 4), 10);
+
+/* Из ответа iTunes делаем компактный трек игры */
+export function toTrack(r, cat) {
+  return {
+    id: r.trackId,
+    title: cleanTitle(r.trackName) || r.trackName,
+    key: titleKey(r.trackName),
+    artist: r.artistName,
+    artistKey: norm(r.artistName),
+    preview: r.previewUrl,
+    art: (r.artworkUrl100 || "").replace(/\/\d+x\d+(bb)?\./, "/600x600bb."),
+    url: r.trackViewUrl || r.collectionViewUrl || "https://music.apple.com/",
+    cat
+  };
+}
+
+/* Убираем дубли, сохраняя порядок (iTunes отдаёт популярное раньше) */
+export function dedupe(tracks, seen = new Set()) {
+  const out = [];
+  for (const t of tracks) {
+    if (!t.key || seen.has(t.key)) continue;
+    seen.add(t.key);
+    out.push(t);
+  }
+  return out;
+}
+
+/* Не больше n треков одного артиста, чтобы он не занял всю игру */
+export function capPerArtist(tracks, n) {
+  const cnt = new Map();
+  return tracks.filter(t => {
+    const k = t.artistKey.split(/ (and|featuring|feat|ft|with|x) /)[0];
+    const c = cnt.get(k) || 0;
+    cnt.set(k, c + 1);
+    return c < n;
+  });
+}
