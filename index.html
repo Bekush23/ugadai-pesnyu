@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0614">
+<title>Угадай песню</title>
+<style>
+  :root{
+    --bg:#0b0614; --bg2:#160b28; --card:#1d1033; --card2:#26143f;
+    --text:#f6f0ff; --muted:#a99bc4;
+    --pink:#ff2e93; --violet:#8a3dff; --cyan:#19e3ff; --yellow:#ffd23f;
+    --good:#2bf28a; --bad:#ff4d5e;
+    --grad:linear-gradient(135deg,var(--pink),var(--violet) 55%,var(--cyan));
+    --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(900px 500px at 10% -10%,rgba(255,46,147,.28),transparent 60%),
+      radial-gradient(800px 500px at 110% 10%,rgba(25,227,255,.18),transparent 60%),
+      radial-gradient(700px 600px at 50% 120%,rgba(138,61,255,.35),transparent 60%),
+      var(--bg);
+    background-attachment:fixed;
+    min-height:100dvh;
+  }
+  .app{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column}
+  .screen{display:none;flex:1;flex-direction:column;animation:fade .35s ease}
+  .screen.active{display:flex}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* Логотип */
+  .logo{text-align:center;margin:18px 0 6px}
+  .logo h1{
+    margin:0;font-size:clamp(34px,10vw,48px);font-weight:900;letter-spacing:-.02em;line-height:1;
+    background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 18px rgba(255,46,147,.45));
+  }
+  .logo p{margin:8px 0 0;color:var(--muted);font-size:15px}
+  .record-pill{
+    align-self:center;margin:14px 0 18px;padding:8px 16px;border-radius:999px;
+    background:rgba(255,210,63,.1);border:1px solid rgba(255,210,63,.35);color:var(--yellow);font-weight:700;font-size:14px
+  }
+
+  h2.section{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:6px 2px 10px;font-weight:700}
+
+  .cats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .cat{
+    position:relative;border:0;cursor:pointer;text-align:left;color:var(--text);
+    padding:16px 14px;border-radius:var(--radius);min-height:104px;
+    background:linear-gradient(160deg,var(--card2),var(--card));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);
+    display:flex;flex-direction:column;justify-content:space-between;
+    transition:transform .15s ease, box-shadow .2s ease;
+    overflow:hidden;
+  }
+  .cat::after{content:"";position:absolute;inset:auto -30% -60% auto;width:120px;height:120px;border-radius:50%;background:var(--c,var(--pink));opacity:.25;filter:blur(20px)}
+  .cat:active{transform:scale(.97)}
+  .cat:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 0 24px -6px var(--c,var(--pink))}
+  .cat .em{font-size:28px}
+  .cat .nm{font-weight:800;font-size:16px;line-height:1.15}
+  .cat .rc{font-size:12px;color:var(--muted);margin-top:2px}
+
+  .artist-box{margin-top:22px;padding:16px;border-radius:var(--radius);background:linear-gradient(160deg,var(--card2),var(--card));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+  .artist-box label{display:block;font-weight:800;margin-bottom:10px}
+  .row{display:flex;gap:10px}
+  input[type=text]{
+    flex:1;min-width:0;font:inherit;font-size:16px;color:var(--text);
+    background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;outline:none;
+  }
+  input[type=text]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(25,227,255,.2)}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+
+  .btn{
+    font:inherit;font-weight:800;font-size:16px;border:0;cursor:pointer;color:#fff;
+    padding:14px 20px;border-radius:14px;background:var(--grad);
+    box-shadow:0 8px 24px -8px rgba(255,46,147,.7);transition:transform .12s ease, filter .2s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{filter:grayscale(.8) brightness(.7);cursor:default}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+  .btn.block{width:100%}
+
+  .err{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(255,77,94,.12);border:1px solid rgba(255,77,94,.4);color:#ffc2c8;font-size:14px;display:none}
+  .err.show{display:block}
+
+  /* Загрузка */
+  .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}
+  .spinner{width:64px;height:64px;border-radius:50%;border:5px solid rgba(255,255,255,.1);border-top-color:var(--pink);border-right-color:var(--cyan);animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* Игра */
+  .hud{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+  .hud .chip{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.07);font-weight:800;font-size:14px;white-space:nowrap}
+  .hud .score{color:var(--yellow)}
+  .hud .streak{color:var(--pink);opacity:.35;transition:opacity .2s, transform .2s}
+  .hud .streak.on{opacity:1}
+  .hud .streak.bump{transform:scale(1.2)}
+  .cat-label{text-align:center;color:var(--muted);font-size:13px;margin:-4px 0 10px}
+
+  .stage{
+    position:relative;border-radius:24px;padding:22px 18px 18px;margin-bottom:16px;
+    background:linear-gradient(160deg,#241140,#140a24);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 20px 40px -20px rgba(138,61,255,.6);
+    overflow:hidden;
+  }
+  .stage::before{content:"";position:absolute;inset:-40% -20% auto;height:200px;background:var(--grad);opacity:.18;filter:blur(40px)}
+  .eq{position:relative;height:90px;display:flex;align-items:flex-end;justify-content:center;gap:5px}
+  .eq span{width:8px;border-radius:6px;background:var(--grad);height:12%;transition:height .3s}
+  body.playing .eq span{animation:eq 0.9s ease-in-out infinite alternate}
+  .eq span:nth-child(odd){animation-duration:.7s!important}
+  .eq span:nth-child(3n){animation-duration:1.1s!important}
+  .eq span:nth-child(4n){animation-duration:.55s!important}
+  @keyframes eq{0%{height:10%}50%{height:85%}100%{height:35%}}
+  .stage-msg{position:relative;text-align:center;font-weight:700;margin-top:10px;min-height:22px;color:var(--muted)}
+  .timer{position:relative;height:10px;border-radius:999px;background:rgba(255,255,255,.08);margin-top:14px;overflow:hidden}
+  .timer i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));border-radius:999px}
+  .timer.low i{background:linear-gradient(90deg,var(--bad),var(--pink))}
+  .time-num{position:relative;text-align:center;font-variant-numeric:tabular-nums;font-weight:900;font-size:28px;margin-top:8px}
+  .tap-play{position:relative;margin:10px auto 0;display:none}
+  .tap-play.show{display:block}
+
+  .options{display:grid;gap:10px}
+  .opt{
+    font:inherit;text-align:left;border:0;cursor:pointer;color:var(--text);
+    padding:14px 16px;border-radius:16px;background:linear-gradient(160deg,var(--card2),var(--card));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);display:flex;align-items:center;gap:12px;min-height:62px;
+    transition:transform .12s, box-shadow .2s, background .2s, opacity .2s;
+  }
+  .opt:active{transform:scale(.98)}
+  .opt .n{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:14px;background:rgba(255,255,255,.08);color:var(--muted)}
+  .opt .t{font-weight:800;font-size:16px;line-height:1.2}
+  .opt .a{font-size:13px;color:var(--muted);margin-top:2px}
+  .opt:disabled{cursor:default}
+  .opt.correct{background:linear-gradient(160deg,rgba(43,242,138,.35),rgba(43,242,138,.12));box-shadow:inset 0 0 0 2px var(--good),0 0 24px -6px var(--good)}
+  .opt.correct .n{background:var(--good);color:#06240f}
+  .opt.wrong{background:linear-gradient(160deg,rgba(255,77,94,.35),rgba(255,77,94,.12));box-shadow:inset 0 0 0 2px var(--bad);animation:shake .35s}
+  .opt.wrong .n{background:var(--bad);color:#fff}
+  .opt.dim{opacity:.45}
+  @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  .reveal{display:none;margin-top:16px;padding:14px;border-radius:20px;background:linear-gradient(160deg,var(--card2),var(--card));box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);animation:fade .35s ease}
+  .reveal.show{display:block}
+  .reveal .top{display:flex;gap:14px;align-items:center}
+  .reveal img{width:96px;height:96px;border-radius:14px;object-fit:cover;flex:none;background:#000;box-shadow:0 10px 30px -10px rgba(0,0,0,.8)}
+  .reveal .verdict{font-weight:900;font-size:20px}
+  .reveal .verdict.good{color:var(--good)}
+  .reveal .verdict.bad{color:var(--bad)}
+  .reveal .pts{font-weight:900;color:var(--yellow);font-size:15px;margin-top:2px}
+  .reveal .song{font-weight:800;margin-top:6px;line-height:1.2}
+  .reveal .art{color:var(--muted);font-size:14px}
+  .reveal .acts{display:flex;gap:10px;margin-top:14px}
+  .reveal .acts a{flex:1;text-align:center;text-decoration:none}
+  .reveal .acts .btn{flex:1}
+
+  /* Итоги */
+  .final{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
+  .final .label{color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-size:13px;font-weight:700}
+  .final .big{font-size:clamp(56px,18vw,84px);font-weight:900;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(255,46,147,.5))}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;margin:22px 0}
+  .stat{padding:14px 8px;border-radius:16px;background:linear-gradient(160deg,var(--card2),var(--card));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .stat b{display:block;font-size:22px}
+  .stat span{font-size:12px;color:var(--muted)}
+  .newrec{display:none;padding:10px 18px;border-radius:999px;background:rgba(255,210,63,.15);border:1px solid var(--yellow);color:var(--yellow);font-weight:900;animation:pulse 1s ease-in-out infinite alternate}
+  .newrec.show{display:inline-block}
+  @keyframes pulse{to{transform:scale(1.08);box-shadow:0 0 30px -4px var(--yellow)}}
+  .final .btns{display:grid;gap:10px;width:100%}
+  .summary{width:100%;margin-top:18px;text-align:left;display:grid;gap:6px}
+  .summary div{display:flex;gap:10px;align-items:center;font-size:13px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04)}
+  .summary img{width:34px;height:34px;border-radius:6px;flex:none}
+  .summary .ok{color:var(--good)} .summary .no{color:var(--bad)}
+  .summary .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:10}
+  .confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+  .footer{text-align:center;color:var(--muted);font-size:11px;margin-top:22px;opacity:.7}
+  .link-btn{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;cursor:pointer;margin-top:12px;text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Главный экран -->
+  <section class="screen active" id="scr-home">
+    <div class="logo">
+      <h1>Угадай песню</h1>
+      <p>10 раундов · 10 секунд · 4 варианта</p>
+    </div>
+    <div class="record-pill" id="home-record">🏆 Рекорд: 0</div>
+
+    <h2 class="section">Выберите категорию</h2>
+    <div class="cats" id="cats"></div>
+
+    <div class="artist-box">
+      <label for="artist-input">🎧 Или своя игра по артисту</label>
+      <div class="row">
+        <input type="text" id="artist-input" placeholder="Например, Coldplay" autocomplete="off" enterkeyhint="go">
+        <button class="btn" id="artist-go">Играть</button>
+      </div>
+      <div class="hint">Только англоязычные исполнители, в игре будут их песни.</div>
+    </div>
+    <div class="err" id="home-err"></div>
+    <div class="footer">Отрывки песен: iTunes Search API (Apple)</div>
+  </section>
+
+  <!-- Загрузка -->
+  <section class="screen" id="scr-loading">
+    <div class="center">
+      <div class="spinner"></div>
+      <div style="font-weight:800;font-size:18px" id="loading-text">Подбираем песни…</div>
+      <div style="color:var(--muted);font-size:14px" id="loading-sub"></div>
+    </div>
+  </section>
+
+  <!-- Игра -->
+  <section class="screen" id="scr-game">
+    <div class="hud">
+      <div class="chip" id="hud-round">Раунд 1/10</div>
+      <div class="chip streak" id="hud-streak">🔥 ×0</div>
+      <div class="chip score" id="hud-score">0</div>
+    </div>
+    <div class="cat-label" id="hud-cat"></div>
+
+    <div class="stage">
+      <div class="eq" id="eq"></div>
+      <div class="stage-msg" id="stage-msg">Слушайте…</div>
+      <div class="timer" id="timer"><i id="timer-bar"></i></div>
+      <div class="time-num" id="time-num">10.0</div>
+      <button class="btn tap-play" id="tap-play">▶ Нажмите, чтобы слушать</button>
+    </div>
+
+    <div class="options" id="options"></div>
+
+    <div class="reveal" id="reveal">
+      <div class="top">
+        <img id="rv-img" alt="">
+        <div>
+          <div class="verdict" id="rv-verdict"></div>
+          <div class="pts" id="rv-pts"></div>
+          <div class="song" id="rv-song"></div>
+          <div class="art" id="rv-art"></div>
+        </div>
+      </div>
+      <div class="acts">
+        <a class="btn ghost" id="rv-link" target="_blank" rel="noopener">Открыть в iTunes</a>
+        <button class="btn" id="rv-next">Дальше →</button>
+      </div>
+    </div>
+    <button class="link-btn" id="quit">Выйти в меню</button>
+  </section>
+
+  <!-- Итоги -->
+  <section class="screen" id="scr-result">
+    <div class="final">
+      <div class="label" id="res-cat">Итог</div>
+      <div class="big" id="res-score">0</div>
+      <div class="label">очков</div>
+      <div style="height:10px"></div>
+      <div class="newrec" id="res-newrec">🏆 Новый рекорд!</div>
+      <div style="color:var(--muted);font-size:14px" id="res-best"></div>
+      <div class="stats">
+        <div class="stat"><b id="res-correct">0/10</b><span>угадано</span></div>
+        <div class="stat"><b id="res-streak">0</b><span>лучшая серия</span></div>
+        <div class="stat"><b id="res-avg">—</b><span>ср. время</span></div>
+      </div>
+      <div class="btns">
+        <button class="btn block" id="res-again">Сыграть ещё</button>
+        <button class="btn ghost block" id="res-menu">Другая категория</button>
+      </div>
+      <div class="summary" id="res-summary"></div>
+    </div>
+  </section>
+</div>
+
+<audio id="player" preload="auto" playsinline></audio>
+
+<script>
+"use strict";
+
+/* ============ Настройки ============ */
+const ROUNDS = 10;
+const CLIP_SEC = 10;
+const PER_ARTIST = 5;
+
+const CATS = {
+  pop: { name: "Поп-хиты", em: "🎤", c: "#ff2e93",
+    ids: [6814997425,6775527443,1440935808,1440936016,1452859427,1468058171,1452859410,1440936036,1193701400,1050204631,1193701392,1581087034,1050204626,1193701328,1571330212,448213995,6812477282,1228739609,1538003843,1727526894,1689238922,1714502827,1484636829,1538004012,1363310482,1440872304,1693891139,1440872309,1714908991,1440858500,1714908981,1363310498,1444319982,6763656725,1440852992,1725878242,1440852687,1440861225,1440852679,1440843916,1866732797,576670459,573962555,1161504024,576655100,1866732800,576655094,1161504043,1739659144,1440899467,1739659142,1369380479,1696819855,1450695872,1450695739,1487502476,1226034393,1870984045,1615585008,1870984036,1485802967,1485802970,1870984033,1485802975,716192666,716192614,1440819170,1440818897,716192601,715891658,716602065,716602067,1434372043,1434371887,1762656732,1476727675,1440818653,1476727671,1440857433,1440893897,1441154439,1441154437,1440896009,1441154571,1443062143,1441154580,1444321282,1440867324,1440661545,1440650961,1440640717,1825994651,1440829613,1440616473,1440650857,1440661561,1544491998,1544491988,1544491233,1590036021,1544494731,1544494407,1544494392,1545382295,1889992115,1560735421,1560735480,1889992113,1560735856,1889992116,1889992129,1560735563,1702906535,1460315065,1444113373,1460315319,1440632860,1442890811,1702906876,1549921503,1440098017,882945393,989874548,1871071840,1055074640,714521368,1055074632,1055074631],
+    artists: [
+    "Taylor Swift","Ed Sheeran","Dua Lipa","The Weeknd","Ariana Grande","Bruno Mars","Billie Eilish",
+    "Harry Styles","Katy Perry","Lady Gaga","Rihanna","Justin Bieber","Adele","Olivia Rodrigo","Miley Cyrus","Sia"]},
+  y2000: { name: "Хиты 2000-х", em: "💿", c: "#19e3ff", years: [2000, 2009],
+    ids: [267954487,251948354,990422391,990422390,273143828,267954592,251948405,521738943,296790943,261707129,296016901,296016892,295784003,297019141,201275913,201274644,6806436964,6806437217,1440781293,6806436962,1440781298,1442464137,1442464456,1460194183,315025828,315025823,315025826,268993517,533017353,268993837,315025821,533017356,275765380,275765399,275765378,304143605,275765392,304143657,305149911,275765420,1440845801,279647290,279647295,279647282,402298950,402298905,402298943,279647271,400946439,252606592,252606598,400946435,400946531,187666991,252606583,252606581,1455390118,1452870036,1452870028,1452870177,1452870050,1443822877,1455390132,1452870053,604742152,1459185350,1457762418,1457762407,1459161209,1457762563,1459161054,1476329137,1526194192,1526194195,1440891558,1526194197,1526194193,1440864350,1440891570,1526194191,1440851722,1440851719,1440851735,1440850461,1440850460,1441154584,1440851736,1440851727,207341080,207341076,207341266,217363381,217363250,207341256,207341067,217363246,1440742169,1445277903,1440742554,1452841983,1440742410,1440742409,1440742398,1440731310,1071014624,303682849,340009443,294429455,1071014635,303682863,340009459,303682877,1440659919,1440659905,1619001616,1619001760,1619001756,1619001761,1618974352,1618122853,129642361,1440782720,1445127367,1440735156,1440782622,1440782627,1440782551,1440735612,80429794,1652782418,1652782742,1652782399,80429576,80429680,309101732,327047078,590431785,590423282,528437514,590427450,590431782,590423286,590431778,590423288],
+    artists: [
+    "Britney Spears","Beyoncé","Usher","Nelly Furtado","The Black Eyed Peas","Avril Lavigne","Kelly Clarkson",
+    "Christina Aguilera","Justin Timberlake","Gwen Stefani","P!nk","The Killers","Maroon 5","Destiny's Child",
+    "Akon","Leona Lewis","Fergie","Nelly","Sean Paul","Linkin Park"]},
+  y2010: { name: "Хиты 2010-х", em: "📱", c: "#8a3dff", years: [2010, 2019],
+    ids: [1411629089,1411628233,1440873126,1440873339,1411628148,1437948973,1437948987,1440855804,1440872929,1440787349,1440829549,1440873108,1440834312,1462628896,1440829541,1440834339,1440818664,1440818666,1440818672,1429663163,1440818801,1440818668,1429663176,1594982931,1536646948,1447334978,1471596298,1446046515,1440838360,1445028072,1536647543,1536647195,863835363,652255045,863835364,1010892001,1244263293,1383997738,1440755864,1440755865,1713469232,922876189,1001677305,922876187,1108212668,922876184,1364709436,1713469237,1440843848,1440892706,6812063232,6812063229,1440849850,1376115725,1468910018,1460840853,1193701400,1050204631,1193701392,1050204626,1193701328,448213995,1193701329,1464549657,576670459,573962555,1161504024,576655100,576655094,1161504043,573962551,576655099,716192666,716192614,1440819170,1440818897,716192601,716602065,716602067,716085504,1544491998,1544491988,1544491233,1544494731,1544494407,1544494392,1544494912,1544494394,1471704329,1440854619,1440854622,1471704327,1445299328,1401489355,1440867133,1440867256,6847494333,1381582728,1440855552,1440859510,1440808310,6847485832,6847485830,6847485824,1440098017,882945393,989874548,1871071840,1055074640,1162482667,1055074632,1055074631,1440845808,1440788691,1440819532,1443293593,1440818640,1469522003,1443071816,1445048372,1440812085,1440857081,1440811817,1474669074,1440818517,1440827855,1440811820,1440811824,1293229677,1031416185,1293230534,1031416179,1031416183,1293230535,1293229676,1031416180,929825616,929825619,929825624,1047341074,1523121058,929825621,1089260137,1089260138],
+    artists: [
+    "Imagine Dragons","Avicii","Lorde","Sam Smith","Pharrell Williams","Calvin Harris","Shawn Mendes",
+    "Ed Sheeran","Bruno Mars","Katy Perry","Adele","OneRepublic","Maroon 5","Sia","Ellie Goulding",
+    "Twenty One Pilots","Hozier","Lana Del Rey","Charlie Puth","Meghan Trainor","Clean Bandit"]},
+  rock: { name: "Рок", em: "🎸", c: "#ff6a3d",
+    ids: [6781080934,6781080941,6781081101,6781076397,6781080944,6781024200,6781081102,6781080937,1440783625,1440783636,1440859107,1440783764,1440783790,1440783633,1440859612,669728225,362133505,362133488,300855110,278229654,262743414,538257185,538257188,362133453,947701036,947701032,945578427,947701035,947701044,947701034,207928116,945568998,590431785,590423282,528437514,590427450,590431782,590423286,590431778,518869937,1160082180,1160082350,1161539473,207192838,315611467,1160082104,1160082181,315611375,574051407,574050602,574044008,574124824,574050495,576003085,574050498,574124819,1377813701,1440896193,1389971325,1377813288,1377813298,1440896173,1440905397,1389971322,1433828082,1275819878,1572051818,1572046444,579149036,1572046440,1572046441,579149037,663097965,251499791,663098065,663098056,663097966,663098051,251499489,663098063,1500642840,1440765582,1500643065,1440812153,1440812679,1440817036,1440743544,1440765871,1122782283,1122773680,829910927,1122776155,1122782281,1122776156,1123076826,726373148,1794889306,1422955215,6848727904,1440813250,6848727831,6848727477,6848727838,6848727833,991509754,992221997,1716097098,992221996,563015717,1716096823,992222005,1716096825,1658644941,217271368,1883816642,1680799492,1883816638,1680799490,1440913644,1680799208,1526194192,1526194195,1440891558,1526194197,1526194193,1440864350,1440891570,1526194191],
+    artists: [
+    "Queen","Nirvana","Foo Fighters","Red Hot Chili Peppers","Linkin Park","Green Day","AC/DC",
+    "Guns N' Roses","Metallica","Arctic Monkeys","The Rolling Stones","Coldplay","Bon Jovi","Muse",
+    "The White Stripes","Aerosmith","The Killers","Oasis"]},
+  hiphop: { name: "Хип-хоп", em: "🎧", c: "#ffd23f",
+    ids: [1440843974,1418213392,1440829630,1440841384,1406109863,1406109901,1418213403,1440892397,1781270323,1440881708,1781353929,1781316884,1781316952,1440882165,1440903307,1440871886,1441410309,1484937120,1441410403,1587795285,1441410404,1442846328,1484937103,1442846735,1440777015,1440776346,1442903874,1443063314,1440913399,1440777314,186088629,1440913653,1444007314,1440907566,1440907550,1444007299,1440907563,1444007317,1440907557,1440907548,1443396469,258231571,1442952035,713295841,1445131398,961256309,724683325,1440661622,1421658665,1421243212,1421658123,1151481750,1708274783,1482217453,1699712652,1533186580,1477880561,1445949267,6845236198,6834524246,1752531909,1477880568,1752531960,1477880487,1689239206,1720307264,1440910489,1704777944,1445949273,1442868833,1638814933,1720307967,1468166328,1559318719,1577414972,1468166468,1586182264,1582660970,1567410789,1468166466,1368105797,1466097361,1368105800,1368105801,1368105804,1526747167,1368105802,1552255040,1440836236,1444157209,1444156738,1440784077,1444157225,1445277813,1444156955,1444001602,1774797010,266365277,1774799971,1774799815,1774796863,1774797017,1774799818,266365468,1264527,83134409,73240545,302939789,1264511,83134415,302943641,302943329,327261795,440733032,933984097,327261557,440733039,737053283,440733046,737053272,275496141,308842100,971238507,613867347,613867346,613867349,378650466,971238815],
+    artists: [
+    "Eminem","Drake","Kendrick Lamar","Kanye West","JAY-Z","50 Cent","Snoop Dogg","Travis Scott",
+    "Post Malone","Nicki Minaj","Lil Nas X","Cardi B","Dr. Dre","Outkast","Missy Elliott","Pitbull","Flo Rida"]},
+  movies: { name: "Саундтреки к фильмам", em: "🎬", c: "#2bf28a",
+    // Проверенные ID треков iTunes (US): грузятся одним запросом lookup
+    ids: [254685026,566322365,1434371887,863835363,388151901,1440903439,1484413134,1440773100,387194076,966411602,279366591],
+    // Остальные ищутся по названию (10 случайных за игру, результат кэшируется)
+    songs: [
+    ["My Heart Will Go On","Celine Dion"],
+    ["Let It Go","Idina Menzel"],
+    ["Stayin' Alive","Bee Gees"],
+    ["Footloose","Kenny Loggins"],
+    ["Danger Zone","Kenny Loggins"],
+    ["Can't Stop the Feeling!","Justin Timberlake"],["(I've Had) The Time of My Life","Bill Medley"],
+    ["Gangsta's Paradise","Coolio"],["Writing's On the Wall","Sam Smith"],
+    ["Circle of Life","Elton John"],["A Thousand Years","Christina Perri"],["Flashdance... What a Feeling","Irene Cara"],
+    ["Live and Let Die","Wings"],["Unchained Melody","The Righteous Brothers"],["I Don't Want to Miss a Thing","Aerosmith"],
+    ["Everybody Wants to Rule the World","Tears for Fears"],["This Is Me","Keala Settle"],["Lovefool","The Cardigans"],
+    ["Kiss from a Rose","Seal"],["Holding Out for a Hero","Bonnie Tyler"],["Mrs. Robinson","Simon & Garfunkel"],
+    ["Pretty Woman","Roy Orbison"],["Born to Be Wild","Steppenwolf"],["What Was I Made For?","Billie Eilish"],
+    ["Hedwig's Theme","John Williams"],["Lady Marmalade","Christina Aguilera"]]}
+};
+
+/* ============ Утилиты ============ */
+const $ = id => document.getElementById(id);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function norm(s) {
+  return String(s || "").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ").replace(/\$/g, "s").replace(/!/g, "i").replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function hasWords(hay, needle) { return (" " + norm(hay) + " ").includes(" " + norm(needle) + " "); }
+function startsWithArtist(hay, needle) { return (norm(hay) + " ").startsWith(norm(needle) + " "); }
+
+/* Красивое название трека для показа */
+function cleanTitle(t) {
+  return String(t || "")
+    .replace(/\s*[\(\[][^\)\]]*\b(remaster(ed)?|feat\.?|ft\.?|with|version|from|mono|stereo|single|soundtrack|original|motion picture|bonus|anniversary|edition|deluxe)\b[^\)\]]*[\)\]]/gi, "")
+    .replace(/\s+-\s+.*\b(remaster(ed)?|version|mono|stereo|single|from|soundtrack|original|motion picture)\b.*$/i, "")
+    .replace(/\s{2,}/g, " ").trim();
+}
+/* Ключ для поиска дублей */
+function titleKey(t) {
+  return norm(cleanTitle(t).replace(/[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+-\s+.*$/, ""));
+}
+
+/* Фильтр мусорных версий */
+const BAD_EXTRA = /remix|\bmix\b|\blive\b|acoustic|instrumental|karaoke|demo|\bcover\b|sped|slowed|\b8d\b|reprise|commentary|cappella|unplugged|session|rehearsal|stripped|orchestral|extended|\bclub\b|\bdub\b|\bedit\b|piano|lullaby|chopped|screwed|clean|rework|re-?recorded/i;
+const BAD_TITLE = /karaoke|tribute|in the style of|originally performed|made famous|^(intro|outro|interlude|skit)\b|\b(skit|interlude)\b/i;
+const BAD_COLL  = /karaoke|tribute|originally performed|made famous|in the style of|\blive (at|from|in|on)\b|\(live\)|\[live\]|- live\b|\blive$|unplugged|lullab|workout|8-bit|piano|kidz bop|cover/i;
+
+function isGood(r) {
+  if (!r || r.wrapperType !== "track" || r.kind !== "song" || !r.previewUrl) return false;
+  const t = r.trackName || "";
+  if (BAD_TITLE.test(t)) return false;
+  const extras = (t.match(/[\(\[][^\)\]]*[\)\]]/g) || []).join(" ") + " " + (t.split(/\s+-\s+/).slice(1).join(" "));
+  if (BAD_EXTRA.test(extras)) return false;
+  if (BAD_COLL.test(r.collectionName || "")) return false;
+  return true;
+}
+const yearOf = r => parseInt(String(r.releaseDate || "").slice(0, 4), 10);
+
+function toTrack(r, cat) {
+  return {
+    id: r.trackId,
+    title: cleanTitle(r.trackName) || r.trackName,
+    key: titleKey(r.trackName),
+    artist: r.artistName,
+    artistKey: norm(r.artistName),
+    preview: r.previewUrl,
+    art: (r.artworkUrl100 || "").replace(/\/\d+x\d+(bb)?\./, "/600x600bb."),
+    url: r.trackViewUrl || r.collectionViewUrl || "https://music.apple.com/",
+    cat
+  };
+}
+
+/* Убираем дубли, сохраняя порядок (iTunes отдаёт популярное раньше) */
+function dedupe(tracks, seen = new Set()) {
+  const out = [];
+  for (const t of tracks) {
+    if (!t.key || seen.has(t.key)) continue;
+    seen.add(t.key);
+    out.push(t);
+  }
+  return out;
+}
+
+/* ============ iTunes API (JSONP + запасной fetch) ============ */
+let cbId = 0;
+function jsonp(url, timeout = 10000) {
+  return new Promise((resolve, reject) => {
+    const name = "__itunes_cb" + (++cbId) + "_" + Date.now();
+    const s = document.createElement("script");
+    let done = false;
+    const finish = () => { done = true; clearTimeout(timer); window[name] = () => {}; s.remove(); };
+    const timer = setTimeout(() => { if (!done) { finish(); reject(new Error("timeout")); } }, timeout);
+    window[name] = data => { if (!done) { finish(); resolve(data); } };
+    s.onerror = () => { if (!done) { finish(); reject(new Error("network")); } };
+    // Скрипт загрузился, но колбэк не вызван — ответ заблокирован (403/429 и т.п.)
+    s.onload = () => { if (!done) { finish(); reject(new Error("blocked")); } };
+    s.src = url + "&callback=" + name;
+    document.head.appendChild(s);
+  });
+}
+async function itunes(params, endpoint = "search") {
+  const extra = endpoint === "search" ? { country: "US", media: "music" } : { country: "US" };
+  const url = `https://itunes.apple.com/${endpoint}?` + new URLSearchParams({ ...params, ...extra });
+  return jsonp(url);
+}
+
+/* ============ Сбор пула песен ============ */
+/* Кэш в localStorage: у iTunes лимит ~20 запросов в минуту, повторные игры не должны его тратить */
+const CACHE_PREFIX = "ugadai-pesnyu-cache-v1:";
+const CACHE_TTL = 3 * 24 * 3600 * 1000;
+function cacheGet(key) {
+  try {
+    const v = JSON.parse(localStorage.getItem(CACHE_PREFIX + key));
+    if (v && Date.now() - v.t < CACHE_TTL) return v.d;
+  } catch {}
+  return null;
+}
+function cacheSet(key, d) {
+  try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), d })); }
+  catch {
+    // Переполнено — чистим старый кэш и пробуем ещё раз
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith(CACHE_PREFIX)).forEach(k => localStorage.removeItem(k));
+      localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), d }));
+    } catch {}
+  }
+}
+
+async function tracksForArtist(artist, cat, years) {
+  const ck = "a:" + norm(artist) + (years ? ":" + years.join("-") : "");
+  let top = cacheGet(ck);
+  if (!top) {
+    const d = await itunes({ term: artist, entity: "song", attribute: "artistTerm", limit: 100 });
+    let list = (d.results || []).filter(r => isGood(r) && startsWithArtist(r.artistName, artist));
+    if (years) list = list.filter(r => { const y = yearOf(r); return y >= years[0] && y <= years[1]; });
+    top = dedupe(list.map(r => toTrack(r, cat))).slice(0, 10); // 10 самых популярных
+    cacheSet(ck, top);
+  }
+  return shuffle(top).slice(0, PER_ARTIST);
+}
+
+/* Саундтреки: точные ID треков, один запрос lookup на всю категорию */
+async function tracksByIds(ids, cat) {
+  const ck = "ids:" + cat;
+  let list = cacheGet(ck);
+  if (!list) {
+    const d = await itunes({ id: ids.join(","), entity: "song" }, "lookup");
+    list = dedupe((d.results || []).filter(r => r.kind === "song" && r.previewUrl).map(r => toTrack(r, cat)));
+    if (list.length) cacheSet(ck, list);
+  }
+  return list;
+}
+
+async function trackForSong([title, artist], cat) {
+  const ck = "s:" + norm(title + " " + artist);
+  const hit = cacheGet(ck);
+  if (hit) return hit;
+  const d = await itunes({ term: title + " " + artist, entity: "song", limit: 15 });
+  const ok = (d.results || []).filter(r => isGood(r) && hasWords(r.artistName, artist));
+  const k = titleKey(title);
+  const best = ok.find(r => titleKey(r.trackName) === k) || ok.find(r => titleKey(r.trackName).startsWith(k));
+  const res = best ? [toTrack(best, cat)] : [];
+  cacheSet(ck, res);
+  return res;
+}
+
+/* Не больше n треков одного артиста, чтобы он не занял всю игру */
+function capPerArtist(tracks, n) {
+  const cnt = new Map();
+  return tracks.filter(t => {
+    const k = t.artistKey.split(/ (and|featuring|feat|ft|with|x) /)[0];
+    const c = cnt.get(k) || 0;
+    cnt.set(k, c + 1);
+    return c < n;
+  });
+}
+
+async function buildCategoryPool(catId, onProgress) {
+  const cat = CATS[catId];
+  if (cat.ids) {
+    const jobs = [tracksByIds(cat.ids, catId)];
+    if (cat.songs) jobs.push(...shuffle(cat.songs).slice(0, 10).map(s => trackForSong(s, catId)));
+    const res = await Promise.allSettled(jobs);
+    const all = [];
+    res.forEach(r => { if (r.status === "fulfilled") all.push(...r.value); });
+    const pool = capPerArtist(shuffle(dedupe(all)), PER_ARTIST);
+    onProgress && onProgress(pool.length);
+    if (pool.length >= 8 || !cat.artists) return shuffle(pool);
+  }
+  const seen = new Set();
+  let pool = [];
+  const sources = shuffle(cat.artists);
+  const want = 22;
+  const batchSize = cat.years ? 8 : 6;
+  let i = 0;
+  while (pool.length < want && i < sources.length) {
+    const batch = sources.slice(i, i + batchSize); i += batchSize;
+    const res = await Promise.allSettled(batch.map(s => tracksForArtist(s, catId, cat.years)));
+    const fresh = [];
+    res.forEach(r => { if (r.status === "fulfilled") fresh.push(...r.value); });
+    pool = pool.concat(dedupe(shuffle(fresh), seen));
+    onProgress && onProgress(pool.length);
+  }
+  return shuffle(pool);
+}
+
+async function buildArtistPool(query) {
+  const ck = "q:" + norm(query);
+  const cached = cacheGet(ck);
+  if (cached) return { pool: shuffle(cached.pool), name: cached.name };
+  const r = await fetchArtistPool(query);
+  if (r.pool.length >= 6) cacheSet(ck, r);
+  return r;
+}
+async function fetchArtistPool(query) {
+  const d = await itunes({ term: query, entity: "song", attribute: "artistTerm", limit: 200 });
+  const res = (d.results || []).filter(r => r.kind === "song");
+  if (!res.length) return { pool: [], name: query };
+  // Основной артист — самый частый artistId среди треков, где имя похоже на запрос
+  const counts = new Map();
+  const nq = norm(query);
+  for (const r of res) {
+    const n = norm(r.artistName);
+    const w = (n === nq ? 3 : 0) + (n.includes(nq) || nq.includes(n) ? 1 : 0);
+    if (!w) continue;
+    const c = counts.get(r.artistId) || { n: 0, name: r.artistName };
+    c.n += w; counts.set(r.artistId, c);
+  }
+  let mainId = null, mainName = query, top = 0;
+  for (const [id, c] of counts) if (c.n > top) { top = c.n; mainId = id; mainName = c.name; }
+  if (mainId == null) return { pool: [], name: query };
+  const list = res.filter(r => isGood(r) && (r.artistId === mainId || hasWords(r.artistName, mainName)));
+  return { pool: shuffle(dedupe(list.map(r => toTrack(r, "artist")))), name: mainName };
+}
+
+/* ============ Рекорды ============ */
+const REC_KEY = "ugadai-pesnyu-records-v1";
+function loadRecords() { try { return JSON.parse(localStorage.getItem(REC_KEY)) || {}; } catch { return {}; } }
+function saveRecords(r) { try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch {} }
+
+/* ============ Экраны ============ */
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  window.scrollTo(0, 0);
+}
+
+function renderHome() {
+  const rec = loadRecords();
+  $("home-record").textContent = "🏆 Рекорд: " + (rec.all || 0);
+  const wrap = $("cats");
+  wrap.innerHTML = "";
+  for (const [id, c] of Object.entries(CATS)) {
+    const b = document.createElement("button");
+    b.className = "cat";
+    b.style.setProperty("--c", c.c);
+    b.innerHTML = '<span class="em"></span><span><div class="nm"></div><div class="rc"></div></span>';
+    b.querySelector(".em").textContent = c.em;
+    b.querySelector(".nm").textContent = c.name;
+    b.querySelector(".rc").textContent = rec[id] ? "Рекорд: " + rec[id] : "Ещё не играли";
+    b.onclick = () => startGame({ type: "cat", id });
+    wrap.appendChild(b);
+  }
+}
+function homeError(msg) { const e = $("home-err"); e.textContent = msg; e.classList.toggle("show", !!msg); }
+
+/* ============ Аудио ============ */
+const player = $("player");
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+function unlockAudio() { try { player.src = SILENT; const p = player.play(); p && p.catch(() => {}); } catch {} }
+const preloaded = new Map();
+function preload(url) {
+  if (!url || preloaded.has(url)) return;
+  const a = new Audio(); a.preload = "auto"; a.src = url; a.load();
+  preloaded.set(url, a);
+}
+
+function waitFor(el, evs, ms) {
+  return new Promise((resolve, reject) => {
+    const ok = () => { cleanup(); resolve(); };
+    const bad = () => { cleanup(); reject(new Error("audio")); };
+    const t = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, ms);
+    function cleanup() { clearTimeout(t); evs.forEach(e => el.removeEventListener(e, ok)); el.removeEventListener("error", bad); }
+    evs.forEach(e => el.addEventListener(e, ok, { once: true }));
+    el.addEventListener("error", bad, { once: true });
+  });
+}
+
+/* ============ Игра ============ */
+let G = null;
+
+for (let i = 0; i < 22; i++) $("eq").appendChild(document.createElement("span"));
+document.querySelectorAll("#eq span").forEach((s, i) => s.style.animationDelay = (-(i * 0.13) % 1).toFixed(2) + "s");
+
+async function startGame(mode) {
+  homeError("");
+  unlockAudio();
+  show("scr-loading");
+  $("loading-text").textContent = "Подбираем песни…";
+  $("loading-sub").textContent = "";
+  let pool = [], label = "", recKey = "";
+  try {
+    if (mode.type === "cat") {
+      label = CATS[mode.id].name; recKey = mode.id;
+      pool = await buildCategoryPool(mode.id, n => $("loading-sub").textContent = "Найдено песен: " + n);
+      if (pool.length < 8) throw new Error("few");
+    } else {
+      const r = await buildArtistPool(mode.query);
+      pool = r.pool; label = r.name; recKey = "artist";
+      if (pool.length < 6) {
+        show("scr-home");
+        homeError(pool.length
+          ? `У «${r.name}» нашлось слишком мало песен (${pool.length}). Попробуйте другого артиста.`
+          : `Не нашли артиста «${mode.query}». Проверьте написание (латиницей) или попробуйте другого.`);
+        return;
+      }
+    }
+  } catch (e) {
+    show("scr-home");
+    homeError(e.message === "few"
+      ? "Не удалось набрать достаточно песен. Возможно, iTunes временно ограничил запросы — подождите минуту и попробуйте снова."
+      : "Не получилось связаться с iTunes. Проверьте интернет или подождите минуту (у iTunes есть лимит запросов) и попробуйте снова.");
+    return;
+  }
+
+  const rounds = Math.min(ROUNDS, pool.length);
+  G = {
+    mode, label, recKey, pool,
+    answers: pool.slice(0, rounds),
+    spare: pool.slice(rounds),
+    round: 0, score: 0, streak: 0, bestStreak: 0, correct: 0,
+    times: [], history: [],
+    total: rounds, timerRaf: 0, answered: true, token: 0
+  };
+  $("hud-cat").textContent = mode.type === "cat" ? label : "Артист: " + label;
+  show("scr-game");
+  playRound();
+}
+
+function pickOptions(correct) {
+  const others = G.pool.filter(t => t.key !== correct.key);
+  const sameMode = G.mode.type === "artist";
+  const diffArtist = shuffle(others.filter(t => sameMode || t.artistKey !== correct.artistKey));
+  const rest = shuffle(others.filter(t => !diffArtist.includes(t)));
+  const chosen = [];
+  const usedArtists = new Set([correct.artistKey]);
+  for (const t of diffArtist) {               // по возможности — разные артисты
+    if (chosen.length >= 3) break;
+    if (!sameMode && usedArtists.has(t.artistKey)) continue;
+    chosen.push(t); usedArtists.add(t.artistKey);
+  }
+  for (const t of diffArtist.concat(rest)) { if (chosen.length >= 3) break; if (!chosen.includes(t)) chosen.push(t); }
+  return shuffle([correct, ...chosen]);
+}
+
+function updateHud() {
+  $("hud-round").textContent = `Раунд ${Math.min(G.round + 1, G.total)}/${G.total}`;
+  $("hud-score").textContent = G.score.toLocaleString("ru-RU");
+  const st = $("hud-streak");
+  st.textContent = "🔥 ×" + G.streak;
+  st.classList.toggle("on", G.streak >= 2);
+}
+
+function setTimer(frac, secLeft) {
+  $("timer-bar").style.transform = `scaleX(${Math.max(0, frac)})`;
+  $("time-num").textContent = Math.max(0, secLeft).toFixed(1);
+  $("timer").classList.toggle("low", secLeft <= 3);
+}
+
+async function playRound() {
+  const token = ++G.token;
+  cancelAnimationFrame(G.timerRaf);
+  document.body.classList.remove("playing");
+  $("reveal").classList.remove("show");
+  $("tap-play").classList.remove("show");
+  updateHud();
+  setTimer(1, CLIP_SEC);
+
+  const track = G.answers[G.round];
+  const opts = pickOptions(track);
+  G.current = { track, opts };
+  G.answered = true; // пока не заиграло — ответить нельзя
+
+  const box = $("options");
+  box.innerHTML = "";
+  opts.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.className = "opt"; b.disabled = true;
+    b.innerHTML = '<span class="n"></span><span><div class="t"></div><div class="a"></div></span>';
+    b.querySelector(".n").textContent = i + 1;
+    b.querySelector(".t").textContent = t.title;
+    b.querySelector(".a").textContent = G.mode.type === "artist" ? "" : t.artist;
+    if (G.mode.type === "artist") b.querySelector(".a").remove();
+    b.onclick = () => answer(i);
+    box.appendChild(b);
+  });
+
+  $("stage-msg").textContent = "Загружаем отрывок…";
+
+  try {
+    player.pause();
+    player.src = track.preview;
+    player.load();
+    await waitFor(player, ["loadedmetadata"], 9000);
+    if (token !== G.token) return;
+    const dur = isFinite(player.duration) && player.duration > 0 ? player.duration : 30;
+    const maxStart = Math.max(0, Math.min(15, dur - CLIP_SEC - 0.5));
+    const start = Math.random() * maxStart;
+    if (start > 0.3) {
+      player.currentTime = start;
+      await waitFor(player, ["seeked"], 6000).catch(() => {});
+    }
+    if (token !== G.token) return;
+    G.clipStart = player.currentTime;
+  } catch (e) {
+    if (token !== G.token) return;
+    return replaceBroken();
+  }
+
+  // Предзагрузка следующего
+  const next = G.answers[G.round + 1];
+  if (next) preload(next.preview);
+
+  try {
+    await player.play();
+    beginClip(token);
+  } catch (e) {
+    // Браузер заблокировал автозапуск — просим нажать
+    $("stage-msg").textContent = "Браузер просит разрешения на звук";
+    const tp = $("tap-play");
+    tp.classList.add("show");
+    tp.onclick = async () => {
+      tp.classList.remove("show");
+      try { await player.play(); beginClip(token); } catch { replaceBroken(); }
+    };
+  }
+}
+
+function replaceBroken() {
+  // Превью не загрузилось — тихо подменяем трек запасным
+  const spare = G.spare.shift();
+  if (spare) { G.answers[G.round] = spare; return playRound(); }
+  // Запаса нет — пропускаем раунд
+  G.answers.splice(G.round, 1);
+  G.total = G.answers.length;
+  if (G.round >= G.total) return finish();
+  playRound();
+}
+
+function beginClip(token) {
+  if (token !== G.token) return;
+  G.answered = false;
+  document.body.classList.add("playing");
+  $("stage-msg").textContent = "Что это за песня?";
+  document.querySelectorAll(".opt").forEach(b => b.disabled = false);
+  const t0 = performance.now();
+  G.t0 = t0;
+  const tick = now => {
+    if (token !== G.token || G.answered) return;
+    const el = (now - t0) / 1000;
+    const left = CLIP_SEC - el;
+    setTimer(left / CLIP_SEC, left);
+    if (left <= 0) { answer(-1); return; }
+    G.timerRaf = requestAnimationFrame(tick);
+  };
+  G.timerRaf = requestAnimationFrame(tick);
+}
+
+function answer(i) {
+  if (!G || G.answered) return;
+  G.answered = true;
+  cancelAnimationFrame(G.timerRaf);
+  const elapsed = Math.min(CLIP_SEC, (performance.now() - G.t0) / 1000);
+  const left = Math.max(0, CLIP_SEC - elapsed);
+  const { track, opts } = G.current;
+  const ok = i >= 0 && opts[i].key === track.key;
+
+  let pts = 0;
+  if (ok) {
+    G.streak++; G.correct++;
+    G.bestStreak = Math.max(G.bestStreak, G.streak);
+    G.times.push(elapsed);
+    const base = Math.max(100, Math.round(1000 * left / CLIP_SEC));
+    const bonus = Math.min(0.5, 0.1 * (G.streak - 1));
+    pts = Math.round(base * (1 + bonus));
+    G.score += pts;
+    const st = $("hud-streak");
+    st.classList.add("bump"); setTimeout(() => st.classList.remove("bump"), 200);
+    G.lastBonus = bonus;
+  } else {
+    G.streak = 0; G.lastBonus = 0;
+  }
+  G.history.push({ track, ok, pts });
+
+  // Подсветка
+  document.querySelectorAll(".opt").forEach((b, j) => {
+    b.disabled = true;
+    if (opts[j].key === track.key) b.classList.add("correct");
+    else if (j === i) b.classList.add("wrong");
+    else b.classList.add("dim");
+  });
+  setTimer(left / CLIP_SEC, left);
+  $("stage-msg").textContent = ok ? "Верно! 🎉" : (i < 0 ? "Время вышло ⏰" : "Мимо 😬");
+
+  // Карточка трека — музыка продолжает играть
+  $("rv-img").src = track.art;
+  $("rv-img").alt = "Обложка: " + track.title;
+  const v = $("rv-verdict");
+  v.textContent = ok ? "Правильно!" : (i < 0 ? "Не успели" : "Неправильно");
+  v.className = "verdict " + (ok ? "good" : "bad");
+  $("rv-pts").textContent = ok
+    ? `+${pts} очков` + (G.lastBonus > 0 ? ` (серия +${Math.round(G.lastBonus * 100)}%)` : "")
+    : "+0 очков";
+  $("rv-song").textContent = track.title;
+  $("rv-art").textContent = track.artist;
+  $("rv-link").href = track.url;
+  $("rv-next").textContent = G.round + 1 >= G.total ? "Итоги →" : "Дальше →";
+  $("reveal").classList.add("show");
+  updateHud();
+  setTimeout(() => $("reveal").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
+}
+
+function nextRound() {
+  if (!G) return;
+  G.round++;
+  if (G.round >= G.total) return finish();
+  playRound();
+}
+
+function stopAudio() {
+  try { player.pause(); } catch {}
+  document.body.classList.remove("playing");
+}
+
+function finish() {
+  G.token++;
+  stopAudio();
+  const rec = loadRecords();
+  const prevBest = rec[G.recKey] || 0;
+  const isNew = G.score > prevBest && G.score > 0;
+  if (isNew) rec[G.recKey] = G.score;
+  if (G.score > (rec.all || 0)) rec.all = G.score;
+  saveRecords(rec);
+
+  $("res-cat").textContent = G.mode.type === "cat" ? G.label : "Артист: " + G.label;
+  $("res-score").textContent = G.score.toLocaleString("ru-RU");
+  $("res-newrec").classList.toggle("show", isNew);
+  $("res-best").textContent = isNew
+    ? (prevBest ? `Прошлый рекорд: ${prevBest.toLocaleString("ru-RU")}` : "Первый рекорд в этой категории")
+    : `Рекорд категории: ${prevBest.toLocaleString("ru-RU")}`;
+  $("res-correct").textContent = `${G.correct}/${G.total}`;
+  $("res-streak").textContent = G.bestStreak;
+  $("res-avg").textContent = G.times.length
+    ? (G.times.reduce((a, b) => a + b, 0) / G.times.length).toFixed(1) + " с" : "—";
+
+  const sum = $("res-summary");
+  sum.innerHTML = "";
+  G.history.forEach(h => {
+    const d = document.createElement("div");
+    d.innerHTML = '<img alt=""><span class="tx"></span><b></b>';
+    d.querySelector("img").src = h.track.art.replace("600x600", "100x100");
+    d.querySelector(".tx").textContent = `${h.track.title} — ${h.track.artist}`;
+    const b = d.querySelector("b");
+    b.textContent = h.ok ? "+" + h.pts : "✕";
+    b.className = h.ok ? "ok" : "no";
+    sum.appendChild(d);
+  });
+
+  show("scr-result");
+  if (isNew) confetti();
+}
+
+function confetti() {
+  const box = document.createElement("div");
+  box.className = "confetti";
+  const colors = ["#ff2e93", "#8a3dff", "#19e3ff", "#ffd23f", "#2bf28a"];
+  for (let i = 0; i < 90; i++) {
+    const p = document.createElement("i");
+    p.style.left = Math.random() * 100 + "vw";
+    p.style.background = colors[i % colors.length];
+    p.style.animationDuration = (2 + Math.random() * 2.5) + "s";
+    p.style.animationDelay = (Math.random() * 0.8) + "s";
+    p.style.transform = `rotate(${Math.random() * 360}deg)`;
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 5500);
+}
+
+/* ============ События ============ */
+$("rv-next").onclick = nextRound;
+$("quit").onclick = () => { if (G) G.token++; stopAudio(); G = null; renderHome(); show("scr-home"); };
+$("res-again").onclick = () => { if (G) startGame(G.mode); };
+$("res-menu").onclick = () => { renderHome(); show("scr-home"); };
+
+function goArtist() {
+  const q = $("artist-input").value.trim();
+  if (!q) { homeError("Введите имя артиста."); $("artist-input").focus(); return; }
+  if (/[а-яё]/i.test(q)) { homeError("Введите имя латиницей — в игре только англоязычные артисты (например, Imagine Dragons)."); return; }
+  $("artist-input").blur();
+  startGame({ type: "artist", query: q });
+}
+$("artist-go").onclick = goArtist;
+$("artist-input").addEventListener("keydown", e => { if (e.key === "Enter") goArtist(); });
+
+document.addEventListener("keydown", e => {
+  if (!$("scr-game").classList.contains("active") || e.target.tagName === "INPUT") return;
+  if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
+  else if ((e.key === "Enter" || e.key === " ") && $("reveal").classList.contains("show")) { e.preventDefault(); nextRound(); }
+});
+
+renderHome();
+</script>
+</body>
+</html>
