@@ -45,9 +45,10 @@ function waitFor(el, events, ms) {
   });
 }
 
-/* Загружаем превью и перематываем на случайное место в первых 15 сек.
+/* Загружаем превью. randomStart — перемотать на случайное место в первых 15 сек
+   (классика); без него — играем с самого начала (ежедневный режим).
    Бросает ошибку, если превью не загрузилось. */
-export async function loadClip(url) {
+export async function loadClip(url, { randomStart = true } = {}) {
   cancelFade();
   player.pause();
   player.src = url;
@@ -55,7 +56,7 @@ export async function loadClip(url) {
   await waitFor(player, ["loadedmetadata"], 9000);
   const dur = isFinite(player.duration) && player.duration > 0 ? player.duration : 30;
   const maxStart = Math.max(0, Math.min(15, dur - CLIP_SEC - 0.5));
-  const start = Math.random() * maxStart;
+  const start = randomStart ? Math.random() * maxStart : 0;
   if (start > 0.3) {
     player.currentTime = start;
     await waitFor(player, ["seeked"], 6000).catch(() => {});
@@ -65,6 +66,41 @@ export async function loadClip(url) {
 
 /* Запуск. Может быть отклонён браузером (автозапуск без нажатия) */
 export const play = () => player.play();
+
+/* Ежедневный режим: играем с начала превью ровно seconds секунд.
+   onProgress(sec) — текущая позиция (идёт по реальному звуку, поэтому подвисание
+   сети не «съедает» фрагмент). Возвращает Promise, который завершится по окончании. */
+let segmentRaf = 0;
+let segmentDone = null;
+export function playSegment(seconds, onProgress) {
+  stopSegment();
+  cancelFade();
+  player.currentTime = 0;
+  return new Promise((resolve, reject) => {
+    segmentDone = resolve;
+    const step = () => {
+      const t = player.currentTime;
+      onProgress?.(Math.min(t, seconds));
+      if (t >= seconds || player.ended) { player.pause(); onProgress?.(seconds); finishSegment(); return; }
+      segmentRaf = requestAnimationFrame(step);
+    };
+    player.play().then(() => { segmentRaf = requestAnimationFrame(step); }, e => { segmentDone = null; reject(e); });
+  });
+}
+function finishSegment() {
+  cancelAnimationFrame(segmentRaf);
+  const done = segmentDone;
+  segmentDone = null;
+  done?.();
+}
+
+/* Остановить фрагмент досрочно (Promise из playSegment тоже завершится) */
+export function stopSegment() {
+  try { player.pause(); } catch {}
+  finishSegment();
+}
+
+export const duration = () => (isFinite(player.duration) && player.duration > 0 ? player.duration : 30);
 
 function cancelFade() {
   cancelAnimationFrame(fadeRaf);

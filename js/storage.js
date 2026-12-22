@@ -38,3 +38,14 @@ export function loadRecords() {
 export function saveRecords(r) {
   try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch {}
 }
+
+/* ---- Ежедневный режим: { stats, today } ----
+   stats — общая статистика, today — состояние текущего дня (чтобы продолжить после перезагрузки) */
+const DAILY_KEY = "ugadai-pesnyu-daily-v1";
+
+export function loadDaily() {
+  try { return JSON.parse(localStorage.getItem(DAILY_KEY)) || {}; } catch { return {}; }
+}
+export function saveDaily(data) {
+  try { localStorage.setItem(DAILY_KEY, JSON.stringify(data)); } catch {}
+}

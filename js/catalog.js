@@ -1,9 +1,11 @@
 /* Подбор песен для игры: категории (по вшитым номерам) и поиск по артисту */
 import { CATS } from "./categories.js";
+import { DAILY_SONGS } from "./daily-songs.js";
+import { dailyIndex, utcDay, normalizeTitle } from "./daily.js";
 import { PER_ARTIST, MIN_ARTIST_POOL } from "./config.js";
 import { itunes } from "./itunes.js";
 import { cacheGet, cacheSet } from "./storage.js";
-import { shuffle, norm, hasWords, isGood, toTrack, dedupe, capPerArtist } from "./tracks.js";
+import { shuffle, norm, hasWords, isGood, toTrack, dedupe, capPerArtist, normalizeArtist } from "./tracks.js";
 
 const LOOKUP_CHUNK = 150; // столько номеров влезает в один запрос lookup
 
@@ -88,4 +90,57 @@ async function fetchArtistPool(query, onRetry) {
   if (mainId == null) return { pool: [], name: query };
   const list = res.filter(r => isGood(r) && (r.artistId === mainId || hasWords(r.artistName, mainName)));
   return { pool: shuffle(dedupe(list.map(r => toTrack(r, "artist")))), name: mainName };
+}
+
+/* ---- Ежедневный режим ---- */
+
+/* Песня дня. Если трек пропал из iTunes или без превью — берём следующий по списку.
+   Сдвиг одинаков у всех игроков, поэтому песня дня у всех остаётся общей. */
+export async function loadDailyTrack(date = new Date(), { onRetry } = {}) {
+  const ck = "daily:" + utcDay(date);
+  const hit = cacheGet(ck);
+  if (hit) return hit;
+  const ids = [];
+  for (let off = 0; off < 5; off++) ids.push(DAILY_SONGS[dailyIndex(date, DAILY_SONGS.length, off)][0]);
+  const found = await lookupIds(ids, { onRetry });
+  const r = ids.map(id => found.get(id)).find(r => r && r.previewUrl);
+  if (!r) throw new Error("no-daily");
+  const t = toTrack(r, "daily");
+  cacheSet(ck, t);
+  return t;
+}
+
+/* Подсказки для поля ввода: все песни игры в виде «Исполнитель — Название».
+   known — нормализованные названия (чтобы отличать опечатку от другой песни) */
+let suggestionCache = null;
+export function songSuggestions() {
+  if (suggestionCache) return suggestionCache;
+  const rows = [...Object.values(CATS).flatMap(c => c.tracks), ...DAILY_SONGS];
+  const seen = new Set(), items = [], known = new Set();
+  for (const [, artist, title] of rows) {
+    const key = normalizeArtist(artist) + "|" + normalizeTitle(title);
+    known.add(normalizeTitle(title));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ label: `${artist} — ${title}`, hay: norm(artist + " " + title) });
+  }
+  items.sort((a, b) => a.label.localeCompare(b.label));
+  suggestionCache = { items, known };
+  return suggestionCache;
+}
+
+/* Поиск подсказок: все слова запроса должны встречаться в «исполнитель название» */
+export function findSuggestions(query, limit = 8) {
+  const words = norm(query).split(" ").filter(Boolean);
+  if (!words.length) return [];
+  const { items } = songSuggestions();
+  const q = words.join(" ");
+  // Сначала то, что начинается с запроса, потом где слово начинается с запроса, потом остальное
+  const rank = it => it.hay.startsWith(q) ? 0 : (" " + it.hay).includes(" " + words[0]) ? 1 : 2;
+  return items
+    .filter(it => words.every(w => it.hay.includes(w)))
+    .map(it => ({ it, r: rank(it) }))
+    .sort((a, b) => a.r - b.r)
+    .slice(0, limit)
+    .map(x => x.it.label);
 }

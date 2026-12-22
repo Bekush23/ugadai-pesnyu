@@ -18,7 +18,13 @@
     </div>
     <div class="record-pill" id="home-record">🏆 Рекорд: 0</div>
 
-    <h2 class="section">Выберите категорию</h2>
+    <button class="daily-card" id="daily-card">
+      <span class="dc-top"><span class="dc-badge" id="dc-num">Песня дня</span><span class="dc-status" id="dc-status"></span></span>
+      <span class="dc-title">Одна песня на всех</span>
+      <span class="dc-sub">Угадайте за 6 попыток: отрывок растёт 1 → 2 → 4 → 7 → 11 → 16 с</span>
+    </button>
+
+    <h2 class="section">Классика: 10 раундов, 4 варианта</h2>
     <div class="cats" id="cats"></div>
 
     <div class="artist-box">
@@ -31,6 +37,59 @@
     </div>
     <div class="err" id="home-err"></div>
     <div class="footer">Отрывки песен: iTunes Search API (Apple)</div>
+  </section>
+
+  <!-- Песня дня -->
+  <section class="screen" id="scr-daily">
+    <div class="hud">
+      <button class="chip back" id="d-back" aria-label="В меню">← Меню</button>
+      <div class="chip" id="d-num">Песня дня</div>
+      <div class="chip" id="d-left">Попытка 1/6</div>
+    </div>
+
+    <ol class="d-tries" id="d-tries" aria-label="Попытки"></ol>
+
+    <div class="stage d-stage">
+      <div class="d-bar" id="d-bar" aria-hidden="true"><i class="d-open" id="d-open"></i><i class="d-pos" id="d-pos"></i></div>
+      <div class="d-times"><span id="d-time">0:00</span><span>0:16</span></div>
+      <button class="d-play" id="d-play" aria-label="Слушать фрагмент">▶</button>
+      <div class="d-hint" id="d-hint">Слушать 1 секунду</div>
+    </div>
+
+    <form class="d-form" id="d-form" autocomplete="off">
+      <div class="ac">
+        <input type="text" id="d-input" placeholder="Исполнитель или название…" enterkeyhint="done"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="d-list" aria-label="Ваш ответ">
+        <ul class="ac-list" id="d-list" role="listbox"></ul>
+      </div>
+      <div class="row">
+        <button type="button" class="btn ghost" id="d-skip">Пропустить (+1 с)</button>
+        <button type="submit" class="btn" id="d-submit">Ответить</button>
+      </div>
+    </form>
+    <div class="d-msg" id="d-msg" aria-live="polite"></div>
+
+    <div class="d-end" id="d-end">
+      <div class="reveal show">
+        <div class="top">
+          <img id="d-img" alt="">
+          <div>
+            <div class="verdict" id="d-verdict"></div>
+            <div class="song" id="d-song"></div>
+            <div class="art" id="d-art"></div>
+          </div>
+        </div>
+        <div class="acts">
+          <a class="btn ghost" id="d-link" target="_blank" rel="noopener">Открыть в iTunes</a>
+          <button class="btn" id="d-share">Поделиться</button>
+        </div>
+        <div class="d-copied" id="d-copied" aria-live="polite"></div>
+      </div>
+      <div class="d-next">Следующая песня через <b id="d-countdown">--:--:--</b></div>
+      <h2 class="section">Статистика</h2>
+      <div class="stats" id="d-stats"></div>
+      <div class="d-dist" id="d-dist"></div>
+    </div>
   </section>
 
   <!-- Загрузка -->

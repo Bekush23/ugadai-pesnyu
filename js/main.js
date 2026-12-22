@@ -6,6 +6,7 @@ import { ItunesError } from "./itunes.js";
 import { loadRecords, saveRecords } from "./storage.js";
 import * as audio from "./audio.js";
 import * as ui from "./ui.js";
+import { openDaily, renderDailyCard } from "./daily-ui.js";
 import {
   createGame, startRound, submitAnswer, replaceCurrent, nextRound,
   isArtistMode, isLastRound, averageTime, applyRecord
@@ -56,6 +57,7 @@ const showRetry = (sec, attempt) => ui.loadingNote(`iTunes не ответил �
 const modeLabel = () => isArtistMode(game) ? "Артист: " + game.label : game.label;
 
 function goHome() {
+  renderDailyCard();
   ui.renderHome(CATS, loadRecords(), id => startGame({ type: "cat", id }));
   ui.show("scr-home");
 }
@@ -201,6 +203,7 @@ function goArtist() {
   startGame({ type: "artist", query: q });
 }
 
+$("daily-card").onclick = () => openDaily(goHome);
 $("rv-next").onclick = goNext;
 $("quit").onclick = () => { stopRound(); game = null; goHome(); };
 $("res-again").onclick = () => { if (game) startGame(game.mode); };
