@@ -1,96 +1,76 @@
-/* Подбор песен для игры: категории и поиск по артисту */
+/* Подбор песен для игры: категории (по вшитым номерам) и поиск по артисту */
 import { CATS } from "./categories.js";
-import { PER_ARTIST, MIN_POOL, MIN_ARTIST_POOL } from "./config.js";
+import { PER_ARTIST, MIN_ARTIST_POOL } from "./config.js";
 import { itunes } from "./itunes.js";
 import { cacheGet, cacheSet } from "./storage.js";
-import {
-  shuffle, norm, hasWords, startsWithArtist, titleKey,
-  isGood, yearOf, toTrack, dedupe, capPerArtist
-} from "./tracks.js";
+import { shuffle, norm, hasWords, isGood, toTrack, dedupe, capPerArtist } from "./tracks.js";
 
-/* Топ песен артиста через поиск (запасной путь для категорий) */
-async function tracksForArtist(artist, cat, years) {
-  const ck = "a:" + norm(artist) + (years ? ":" + years.join("-") : "");
-  let top = cacheGet(ck);
-  if (!top) {
-    const d = await itunes({ term: artist, entity: "song", attribute: "artistTerm", limit: 100 });
-    let list = (d.results || []).filter(r => isGood(r) && startsWithArtist(r.artistName, artist));
-    if (years) list = list.filter(r => { const y = yearOf(r); return y >= years[0] && y <= years[1]; });
-    top = dedupe(list.map(r => toTrack(r, cat))).slice(0, 10); // 10 самых популярных
-    cacheSet(ck, top);
+const LOOKUP_CHUNK = 150; // столько номеров влезает в один запрос lookup
+
+/* Сырые ответы iTunes по списку номеров → Map(trackId → результат) */
+async function lookupIds(ids, opts) {
+  const found = new Map();
+  for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
+    const d = await itunes({ id: ids.slice(i, i + LOOKUP_CHUNK).join(","), entity: "song" }, "lookup", opts);
+    for (const r of d.results || []) if (r.kind === "song") found.set(r.trackId, r);
   }
-  return shuffle(top).slice(0, PER_ARTIST);
+  return found;
 }
 
-/* Треки по точным номерам: один запрос lookup на всю категорию */
-async function tracksByIds(ids, cat) {
-  const ck = "ids:" + cat;
+/* Пул песен категории. Пропавшие из iTunes треки просто не попадут в игру,
+   а в консоль выведется подсказка запустить tools/check-tracks.html */
+export async function buildCategoryPool(catId, { onProgress, onRetry } = {}) {
+  const cat = CATS[catId];
+  const ck = "cat:" + catId;
   let list = cacheGet(ck);
   if (!list) {
-    const d = await itunes({ id: ids.join(","), entity: "song" }, "lookup");
-    list = dedupe((d.results || []).filter(r => r.kind === "song" && r.previewUrl).map(r => toTrack(r, cat)));
+    const found = await lookupIds(cat.tracks.map(t => t[0]), { onRetry });
+    list = [];
+    let missing = 0;
+    for (const [id, , , year] of cat.tracks) {
+      const r = found.get(id);
+      if (!r || !r.previewUrl) { missing++; continue; }
+      const t = toTrack(r, catId);
+      if (year) t.year = year; // год оригинала из наших данных, не из iTunes
+      list.push(t);
+    }
+    if (missing) {
+      console.warn(`[Угадай песню] «${cat.name}»: ${missing} из ${cat.tracks.length} треков недоступны в iTunes. ` +
+                   `Список — на странице tools/check-tracks.html`);
+    }
+    list = dedupe(list);
     if (list.length) cacheSet(ck, list);
   }
-  return list;
+  if (cat.years) list = list.filter(t => !t.year || (t.year >= cat.years[0] && t.year <= cat.years[1]));
+  const pool = shuffle(capPerArtist(shuffle(list), PER_ARTIST));
+  onProgress?.(pool.length);
+  return pool;
 }
 
-/* Одна песня по названию и артисту */
-async function trackForSong([title, artist], cat) {
-  const ck = "s:" + norm(title + " " + artist);
-  const hit = cacheGet(ck);
-  if (hit) return hit;
-  const d = await itunes({ term: title + " " + artist, entity: "song", limit: 15 });
-  const ok = (d.results || []).filter(r => isGood(r) && hasWords(r.artistName, artist));
-  const k = titleKey(title);
-  const best = ok.find(r => titleKey(r.trackName) === k) || ok.find(r => titleKey(r.trackName).startsWith(k));
-  const res = best ? [toTrack(best, cat)] : [];
-  cacheSet(ck, res);
-  return res;
-}
-
-/* Пул песен категории. onProgress(n) — сколько уже найдено */
-export async function buildCategoryPool(catId, onProgress) {
+/* Для страницы проверки: какие треки категории пропали из iTunes или потеряли превью */
+export async function checkCategory(catId, opts) {
   const cat = CATS[catId];
-  if (cat.ids) {
-    const jobs = [tracksByIds(cat.ids, catId)];
-    if (cat.songs) jobs.push(...shuffle(cat.songs).slice(0, 10).map(s => trackForSong(s, catId)));
-    const res = await Promise.allSettled(jobs);
-    const all = [];
-    res.forEach(r => { if (r.status === "fulfilled") all.push(...r.value); });
-    const pool = capPerArtist(shuffle(dedupe(all)), PER_ARTIST);
-    onProgress?.(pool.length);
-    if (pool.length >= MIN_POOL || !cat.artists) return shuffle(pool);
-  }
-  // Запасной путь: поиск по артистам категории
-  const seen = new Set();
-  let pool = [];
-  const sources = shuffle(cat.artists);
-  const want = 22;
-  const batchSize = cat.years ? 8 : 6;
-  let i = 0;
-  while (pool.length < want && i < sources.length) {
-    const batch = sources.slice(i, i + batchSize); i += batchSize;
-    const res = await Promise.allSettled(batch.map(s => tracksForArtist(s, catId, cat.years)));
-    const fresh = [];
-    res.forEach(r => { if (r.status === "fulfilled") fresh.push(...r.value); });
-    pool = pool.concat(dedupe(shuffle(fresh), seen));
-    onProgress?.(pool.length);
-  }
-  return shuffle(pool);
+  const found = await lookupIds(cat.tracks.map(t => t[0]), opts);
+  const rows = cat.tracks.map(([id, artist, title, year]) => ({ id, artist, title, year }));
+  return {
+    total: rows.length,
+    missing: rows.filter(t => !found.has(t.id)),
+    noPreview: rows.filter(t => found.has(t.id) && !found.get(t.id).previewUrl)
+  };
 }
 
 /* Пул песен одного артиста по запросу игрока → { pool, name } */
-export async function buildArtistPool(query) {
+export async function buildArtistPool(query, { onRetry } = {}) {
   const ck = "q:" + norm(query);
   const cached = cacheGet(ck);
   if (cached) return { pool: shuffle(cached.pool), name: cached.name };
-  const r = await fetchArtistPool(query);
+  const r = await fetchArtistPool(query, onRetry);
   if (r.pool.length >= MIN_ARTIST_POOL) cacheSet(ck, r);
   return r;
 }
 
-async function fetchArtistPool(query) {
-  const d = await itunes({ term: query, entity: "song", attribute: "artistTerm", limit: 200 });
+async function fetchArtistPool(query, onRetry) {
+  const d = await itunes({ term: query, entity: "song", attribute: "artistTerm", limit: 200 }, "search", { onRetry });
   const res = (d.results || []).filter(r => r.kind === "song");
   if (!res.length) return { pool: [], name: query };
   // Основной артист — самый частый artistId среди треков, где имя похоже на запрос

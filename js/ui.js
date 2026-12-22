@@ -41,6 +41,7 @@ export function showLoading() {
   show("scr-loading");
 }
 export const loadingProgress = n => { $("loading-sub").textContent = "Найдено песен: " + n; };
+export const loadingNote = text => { $("loading-sub").textContent = text; };
 
 /* ---- Игра ---- */
 export function buildEqualizer(bars = 22) {

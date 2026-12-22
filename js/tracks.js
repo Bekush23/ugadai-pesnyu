@@ -117,7 +117,7 @@ export function dedupe(tracks, seen = new Set()) {
 export function capPerArtist(tracks, n) {
   const cnt = new Map();
   return tracks.filter(t => {
-    const k = t.artistKey.split(/ (and|featuring|feat|ft|with|x) /)[0];
+    const k = artistsOf(t)[0] || t.artistKey; // основной исполнитель
     const c = cnt.get(k) || 0;
     cnt.set(k, c + 1);
     return c < n;

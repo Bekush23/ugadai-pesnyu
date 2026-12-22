@@ -2,7 +2,11 @@
    в приватном режиме или при переполнении localStorage может бросить ошибку. */
 
 /* ---- Кэш ответов iTunes: у API лимит ~20 запросов в минуту ---- */
-const CACHE_PREFIX = "ugadai-pesnyu-cache-v1:";
+// v2: новый формат категорий (с годом). Старый кэш v1 игнорируется и удаляется
+const CACHE_PREFIX = "ugadai-pesnyu-cache-v2:";
+try {
+  Object.keys(localStorage).filter(k => k.startsWith("ugadai-pesnyu-cache-v1:")).forEach(k => localStorage.removeItem(k));
+} catch {}
 const CACHE_TTL = 3 * 24 * 3600 * 1000; // 3 дня
 
 export function cacheGet(key) {

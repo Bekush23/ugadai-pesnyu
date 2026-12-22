@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка треков — Угадай песню</title>
+<style>
+  body{font:15px/1.5 system-ui,sans-serif;background:#0b0614;color:#f6f0ff;max-width:900px;margin:0 auto;padding:20px}
+  h1{font-size:24px;margin:0 0 6px} p{color:#a99bc4;margin:0 0 16px}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 18px;color:#fff;cursor:pointer;background:linear-gradient(135deg,#ff2e93,#8a3dff)}
+  button:disabled{opacity:.5;cursor:default}
+  .cat{margin:18px 0;padding:14px;border-radius:14px;background:#1d1033}
+  .cat h2{font-size:17px;margin:0 0 6px}
+  .ok{color:#2bf28a} .bad{color:#ff4d5e} .warn{color:#ffd23f}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  td,th{text-align:left;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+  code{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Проверка треков в iTunes</h1>
+<p>Страница для разработчика. Запрашивает у iTunes все треки из <code>js/categories.js</code> и показывает,
+  какие пропали из магазина или остались без превью. В игре такие треки просто не появятся — её это не ломает,
+  но категорию стоит пополнить: найдите песне замену и поменяйте номер в <code>categories.js</code>.</p>
+<button id="go">Проверить все категории</button>
+<div id="out"></div>
+
+<script type="module">
+  import { CATS } from "../js/categories.js";
+  import { checkCategory } from "../js/catalog.js";
+
+  const out = document.getElementById("out");
+  const go = document.getElementById("go");
+
+  function rowsTable(rows, label) {
+    const t = document.createElement("table");
+    t.innerHTML = "<tr><th>Номер</th><th>Исполнитель</th><th>Название</th><th>Проблема</th></tr>";
+    for (const r of rows) {
+      const tr = document.createElement("tr");
+      for (const v of [r.id, r.artist, r.title, label]) {
+        const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+      }
+      t.appendChild(tr);
+    }
+    return t;
+  }
+
+  go.onclick = async () => {
+    go.disabled = true;
+    out.innerHTML = "";
+    let totalBad = 0;
+    for (const [id, cat] of Object.entries(CATS)) {
+      const box = document.createElement("div");
+      box.className = "cat";
+      const h = document.createElement("h2");
+      h.textContent = cat.name + " — проверяем…";
+      box.appendChild(h);
+      out.appendChild(box);
+      try {
+        const r = await checkCategory(id, {
+          onRetry: (sec, n) => { h.textContent = `${cat.name} — iTunes не ответил, повтор через ${sec} с (попытка ${n})…`; }
+        });
+        const bad = r.missing.length + r.noPreview.length;
+        totalBad += bad;
+        h.textContent = `${cat.name}: ${r.total - bad} из ${r.total} доступны`;
+        h.className = bad ? "warn" : "ok";
+        if (r.missing.length) box.appendChild(rowsTable(r.missing, "пропал из iTunes"));
+        if (r.noPreview.length) box.appendChild(rowsTable(r.noPreview, "нет превью"));
+      } catch (e) {
+        h.textContent = `${cat.name}: не удалось проверить (${e.code || e.message}). Попробуйте позже.`;
+        h.className = "bad";
+      }
+    }
+    const sum = document.createElement("p");
+    sum.className = totalBad ? "warn" : "ok";
+    sum.textContent = totalBad ? `Всего проблемных треков: ${totalBad}.` : "Все треки на месте ✔";
+    out.prepend(sum);
+    go.disabled = false;
+  };
+</script>
+</body>
+</html>

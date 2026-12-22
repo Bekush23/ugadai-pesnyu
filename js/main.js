@@ -2,6 +2,7 @@
 import { CATS } from "./categories.js";
 import { CLIP_SEC, MIN_POOL, MIN_ARTIST_POOL } from "./config.js";
 import { buildCategoryPool, buildArtistPool } from "./catalog.js";
+import { ItunesError } from "./itunes.js";
 import { loadRecords, saveRecords } from "./storage.js";
 import * as audio from "./audio.js";
 import * as ui from "./ui.js";
@@ -19,8 +20,38 @@ const round = {
   token: 0,          // растёт при каждом новом раунде: старые асинхронные операции видят, что устарели
   raf: 0,            // id requestAnimationFrame таймера
   answerable: false, // можно ли сейчас отвечать
-  t0: 0              // момент начала отрывка (performance.now)
+  // Часы раунда идут, только пока музыка реально звучит:
+  acc: 0,            // сколько секунд уже прозвучало до последней паузы
+  since: null        // когда звук последний раз пошёл (performance.now) или null, если стоит
 };
+
+/* Сколько секунд отрывка прозвучало */
+const elapsed = (now = performance.now()) => round.acc + (round.since == null ? 0 : (now - round.since) / 1000);
+
+/* Звук пошёл или встал (подвисание сети) — запускаем или ставим на паузу часы */
+audio.onPlaybackChange(playing => {
+  if (!round.answerable) return;
+  const now = performance.now();
+  if (playing && round.since == null) {
+    round.since = now;
+    ui.setStageMsg("Что это за песня?");
+  } else if (!playing && round.since != null) {
+    round.acc += (now - round.since) / 1000;
+    round.since = null;
+    ui.setStageMsg("Подгружаем звук… таймер на паузе");
+  }
+});
+
+/* Понятное сообщение игроку вместо поломки */
+function itunesMessage(e, forSearch) {
+  if (!(e instanceof ItunesError)) return "Что-то пошло не так. Попробуйте ещё раз.";
+  const tip = forSearch ? " А пока можно сыграть в любую категорию — они работают без поиска." : "";
+  if (e.code === "cooldown") return `iTunes недавно не отвечал. Попробуйте через ${e.retryInSec} с.` + tip;
+  return (forSearch
+    ? "Поиск iTunes не ответил даже с трёх попыток. Обычно это значит, что iTunes временно ограничил запросы — подождите пару минут."
+    : "Не получилось загрузить песни из iTunes. Проверьте интернет и попробуйте ещё раз.") + tip;
+}
+const showRetry = (sec, attempt) => ui.loadingNote(`iTunes не ответил — пробуем ещё раз через ${sec} с (попытка ${attempt} из 3)…`);
 
 const modeLabel = () => isArtistMode(game) ? "Артист: " + game.label : game.label;
 
@@ -38,10 +69,10 @@ async function startGame(mode) {
   try {
     if (mode.type === "cat") {
       label = CATS[mode.id].name; recKey = mode.id;
-      pool = await buildCategoryPool(mode.id, ui.loadingProgress);
+      pool = await buildCategoryPool(mode.id, { onProgress: ui.loadingProgress, onRetry: showRetry });
       if (pool.length < MIN_POOL) throw new Error("few");
     } else {
-      const r = await buildArtistPool(mode.query);
+      const r = await buildArtistPool(mode.query, { onRetry: showRetry });
       pool = r.pool; label = r.name; recKey = "artist";
       if (pool.length < MIN_ARTIST_POOL) {
         ui.show("scr-home");
@@ -54,8 +85,8 @@ async function startGame(mode) {
   } catch (e) {
     ui.show("scr-home");
     ui.homeError(e.message === "few"
-      ? "Не удалось набрать достаточно песен. Возможно, iTunes временно ограничил запросы — подождите минуту и попробуйте снова."
-      : "Не получилось связаться с iTunes. Проверьте интернет или подождите минуту (у iTunes есть лимит запросов) и попробуйте снова.");
+      ? "Сейчас в этой категории слишком мало доступных песен. Попробуйте другую."
+      : itunesMessage(e, mode.type === "artist"));
     return;
   }
 
@@ -106,13 +137,15 @@ function handleBroken() {
 function beginClip(token) {
   if (token !== round.token) return;
   round.answerable = true;
+  round.acc = 0;
+  // Если звук уже идёт — часы стартуют сейчас, иначе их запустит событие "playing"
+  round.since = audio.isPlaying() ? performance.now() : null;
   ui.setPlaying(true);
-  ui.setStageMsg("Что это за песня?");
+  ui.setStageMsg(round.since == null ? "Подгружаем звук…" : "Что это за песня?");
   ui.enableOptions();
-  round.t0 = performance.now();
   const tick = now => {
     if (token !== round.token || !round.answerable) return;
-    const left = CLIP_SEC - (now - round.t0) / 1000;
+    const left = CLIP_SEC - elapsed(now);
     ui.setTimer(left);
     if (left <= 0) { answer(-1); return; }
     round.raf = requestAnimationFrame(tick);
@@ -123,14 +156,16 @@ function beginClip(token) {
 /* choice — номер варианта или -1 (время вышло) */
 function answer(choice) {
   if (!game || !round.answerable) return;
+  const sec = Math.min(CLIP_SEC, elapsed());
   round.answerable = false;
   cancelAnimationFrame(round.raf);
-  const elapsed = Math.min(CLIP_SEC, (performance.now() - round.t0) / 1000);
-  const result = submitAnswer(game, choice, elapsed);
+  audio.fadeOut(); // музыка плавно затихает
+  ui.setPlaying(false);
+  const result = submitAnswer(game, choice, sec);
   if (result.ok) ui.bumpStreak();
-  ui.setTimer(CLIP_SEC - elapsed);
+  ui.setTimer(CLIP_SEC - sec);
   ui.renderReveal(result, isLastRound(game));
-  ui.renderHud(game); // музыка продолжает играть, пока открыта карточка
+  ui.renderHud(game);
 }
 
 function goNext() {

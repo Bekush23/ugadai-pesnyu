@@ -4,6 +4,18 @@ import { CLIP_SEC } from "./config.js";
 const player = document.getElementById("player");
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 const preloaded = new Map();
+let fadeRaf = 0;
+
+/* ---- Состояние воспроизведения: реально ли сейчас звучит музыка ----
+   "playing" — звук пошёл (в том числе после подвисания),
+   "waiting" — звук встал, ждём данные из сети; "pause"/"ended" — остановлен. */
+const listeners = new Set();
+export function onPlaybackChange(cb) { listeners.add(cb); return () => listeners.delete(cb); }
+const emit = playing => listeners.forEach(cb => cb(playing));
+player.addEventListener("playing", () => emit(true));
+["waiting", "pause", "ended"].forEach(e => player.addEventListener(e, () => emit(false)));
+
+export const isPlaying = () => !player.paused && !player.ended && player.readyState >= 3;
 
 /* Вызывать прямо в обработчике нажатия: так iPhone разрешит звук и дальше */
 export function unlockAudio() {
@@ -36,6 +48,7 @@ function waitFor(el, events, ms) {
 /* Загружаем превью и перематываем на случайное место в первых 15 сек.
    Бросает ошибку, если превью не загрузилось. */
 export async function loadClip(url) {
+  cancelFade();
   player.pause();
   player.src = url;
   player.load();
@@ -53,6 +66,27 @@ export async function loadClip(url) {
 /* Запуск. Может быть отклонён браузером (автозапуск без нажатия) */
 export const play = () => player.play();
 
+function cancelFade() {
+  cancelAnimationFrame(fadeRaf);
+  player.volume = 1;
+}
+
+/* Плавно затихаем и останавливаемся. На iPhone громкость менять нельзя
+   (Safari игнорирует volume) — там просто остановимся через ms. */
+export function fadeOut(ms = 700) {
+  cancelAnimationFrame(fadeRaf);
+  if (player.paused) return;
+  const v0 = player.volume, t0 = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - t0) / ms);
+    player.volume = v0 * (1 - k);
+    if (k < 1) fadeRaf = requestAnimationFrame(step);
+    else { player.pause(); player.volume = 1; }
+  };
+  fadeRaf = requestAnimationFrame(step);
+}
+
 export function stop() {
+  cancelFade();
   try { player.pause(); } catch {}
 }
