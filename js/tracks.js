@@ -16,6 +16,45 @@ export function norm(s) {
     .replace(/&/g, " and ").replace(/\$/g, "s").replace(/!/g, "i").replace(/[^a-z0-9 ]+/g, " ")
     .replace(/\s+/g, " ").trim();
 }
+/* ---- Исполнители ---- */
+
+/* Имя исполнителя в простом виде: регистр, диакритика, «The» в начале, лишние пробелы.
+   "The Weeknd" → "weeknd", "Beyoncé" → "beyonce", "P!nk" → "pink", "JAY-Z" → "jay z" */
+export function normalizeArtist(name) {
+  return norm(name).replace(/^the /, "").trim();
+}
+
+/* Строку исполнителя разбираем на список имён: совместный трек — песня каждого участника.
+   "Eminem feat. Rihanna", "X & Y", "X, Y", "X x Y", "X with Y", "X vs. Y" → [x, y].
+   "x" считается разделителем только между пробелами, поэтому "Lil Nas X" остаётся целым.
+   Компромисс: "Tyler, The Creator" и "Earth, Wind & Fire" тоже разделятся — это лишь
+   делает правило «без повторов» чуть строже, ошибок в игре не вызывает. */
+export function parseArtists(str) {
+  const parts = String(str || "")
+    .replace(/[()\[\]]/g, " ")
+    .split(/\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,]\s*/i);
+  const out = [];
+  for (const p of parts) {
+    const n = normalizeArtist(p);
+    if (n && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+/* Список исполнителей трека (с запоминанием, чтобы не разбирать строку каждый раз) */
+const artistMemo = new WeakMap();
+export function artistsOf(track) {
+  let a = artistMemo.get(track);
+  if (!a) { a = parseArtists(track.artist); artistMemo.set(track, a); }
+  return a;
+}
+
+/* Есть ли у двух треков общий исполнитель (любое пересечение списков) */
+export function sharesArtist(a, b) {
+  const bs = artistsOf(b);
+  return artistsOf(a).some(x => bs.includes(x));
+}
+
 export function hasWords(hay, needle) { return (" " + norm(hay) + " ").includes(" " + norm(needle) + " "); }
 export function startsWithArtist(hay, needle) { return (norm(hay) + " ").startsWith(norm(needle) + " "); }
 

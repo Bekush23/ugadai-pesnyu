@@ -1,16 +1,67 @@
 /* Логика классической игры: состояние, варианты ответа, очки, рекорды.
    Здесь нет DOM, звука и таймеров — только данные. Поэтому это легко тестировать. */
 import { ROUNDS, CLIP_SEC } from "./config.js";
-import { shuffle } from "./tracks.js";
+import { shuffle, artistsOf, sharesArtist } from "./tracks.js";
+
+const defaultWarn = msg => globalThis.console?.warn?.(msg);
+
+/* Убираем повторы одной и той же песни (по ключу названия) */
+function uniqueSongs(tracks) {
+  const seen = new Set();
+  return tracks.filter(t => !seen.has(t.key) && seen.add(t.key));
+}
+
+/* ПРАВИЛО: в одной игре исполнитель правильного ответа не повторяется.
+   Сначала перемешиваем исполнителей, потом берём по одному треку от каждого.
+   Если разных исполнителей меньше, чем раундов, повторяем «уровнями»:
+   уровень 1 — каждый исполнитель максимум 1 раз, уровень 2 — максимум 2 раза и т.д.
+   Так повторы случаются только когда вариантов нет, и как можно реже.
+   uniqueArtists: false — режим «по артисту»: там просто n разных песен.
+   Возвращает { answers, spare } — spare это запас для замены битых превью. */
+export function pickAnswers(pool, n, { uniqueArtists = true, warn = defaultWarn } = {}) {
+  const songs = uniqueSongs(shuffle(pool));
+  if (!uniqueArtists) return { answers: songs.slice(0, n), spare: songs.slice(n) };
+
+  // Группы по основному (первому) исполнителю; порядок групп случайный
+  const groups = new Map();
+  for (const t of songs) {
+    const k = artistsOf(t)[0] || t.key;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(t);
+  }
+  const order = shuffle([...groups.keys()]);
+
+  const used = new Map();   // исполнитель → сколько раз уже был правильным ответом
+  const taken = new Set();
+  const answers = [];
+  let level = 1;
+  while (answers.length < n && taken.size < songs.length) {
+    let added = false;
+    for (const g of order) {
+      if (answers.length >= n) break;
+      const t = groups.get(g).find(t => !taken.has(t) && artistsOf(t).every(a => (used.get(a) || 0) < level));
+      if (!t) continue;
+      answers.push(t); taken.add(t); added = true;
+      artistsOf(t).forEach(a => used.set(a, (used.get(a) || 0) + 1));
+    }
+    if (!added) level++;
+  }
+  if (level > 1) {
+    warn(`[Угадай песню] В пуле только ${groups.size} разных исполнителей на ${n} раундов — ` +
+         `исполнители будут повторяться. Категорию стоит пополнить.`);
+  }
+  return { answers, spare: songs.filter(t => !taken.has(t)) };
+}
 
 /* Новое состояние игры.
    mode: { type: "cat", id } или { type: "artist", query } */
-export function createGame({ mode, label, recKey, pool, rounds = ROUNDS }) {
-  const total = Math.min(rounds, pool.length);
+export function createGame({ mode, label, recKey, pool, rounds = ROUNDS, warn }) {
+  const { answers, spare } = pickAnswers(pool, rounds, { uniqueArtists: mode.type !== "artist", warn });
+  const total = answers.length;
   return {
     mode, label, recKey, pool,
-    answers: pool.slice(0, total),   // правильные ответы по раундам
-    spare: pool.slice(total),        // запас на случай битого превью
+    answers,                         // правильные ответы по раундам
+    spare,                           // запас на случай битого превью
     total,
     round: 0,                        // номер текущего раунда, с нуля
     score: 0, streak: 0, bestStreak: 0, correct: 0,
@@ -22,29 +73,44 @@ export function createGame({ mode, label, recKey, pool, rounds = ROUNDS }) {
 
 export const isArtistMode = game => game.mode.type === "artist";
 
-/* 3 неверных варианта + правильный. По возможности — от разных артистов */
-export function pickOptions(pool, correct, sameArtistAllowed = false) {
-  const others = pool.filter(t => t.key !== correct.key);
-  const diffArtist = shuffle(others.filter(t => sameArtistAllowed || t.artistKey !== correct.artistKey));
-  const rest = shuffle(others.filter(t => !diffArtist.includes(t)));
-  const chosen = [];
-  const usedArtists = new Set([correct.artistKey]);
-  for (const t of diffArtist) {
-    if (chosen.length >= 3) break;
-    if (!sameArtistAllowed && usedArtists.has(t.artistKey)) continue;
-    chosen.push(t); usedArtists.add(t.artistKey);
+/* 4 кнопки: правильный ответ + 3 неверных.
+   ПРАВИЛО: у неверных нет общего исполнителя с правильным, и среди 4 кнопок исполнители
+   не повторяются. Если вариантов не хватает (маленькая категория), ослабляем по шагам:
+   1) строго; 2) неверные могут пересекаться между собой (берём самые «непохожие»),
+   но не с правильным; 3) любые другие песни — с предупреждением в консоль.
+   artistMode: true — режим «по артисту», там все песни одного исполнителя. */
+export function pickOptions(pool, correct, { artistMode = false, warn = defaultWarn } = {}) {
+  const others = uniqueSongs(shuffle(pool)).filter(t => t.key !== correct.key);
+  if (artistMode) return shuffle([correct, ...others.slice(0, 3)]);
+
+  const wrong = [];
+  const usedArtists = new Set(artistsOf(correct));
+  const overlap = t => artistsOf(t).filter(a => usedArtists.has(a)).length;
+  const take = t => { wrong.push(t); artistsOf(t).forEach(a => usedArtists.add(a)); };
+
+  // Шаг 1: ни с правильным, ни между собой
+  for (const t of others) {
+    if (wrong.length >= 3) break;
+    if (overlap(t) === 0) take(t);
   }
-  for (const t of diffArtist.concat(rest)) {
-    if (chosen.length >= 3) break;
-    if (!chosen.includes(t)) chosen.push(t);
+  // Шаг 2: не с правильным; среди остальных — с наименьшим числом повторов
+  while (wrong.length < 3) {
+    const cand = others.filter(t => !wrong.includes(t) && !sharesArtist(t, correct));
+    if (!cand.length) break;
+    take(cand.reduce((best, t) => overlap(t) < overlap(best) ? t : best));
   }
-  return shuffle([correct, ...chosen]);
+  // Шаг 3: вариантов совсем нет — берём любые другие песни
+  if (wrong.length < 3) {
+    warn(`[Угадай песню] Не хватает песен других исполнителей для вариантов к «${correct.title}». Категорию стоит пополнить.`);
+    for (const t of others) { if (wrong.length >= 3) break; if (!wrong.includes(t)) wrong.push(t); }
+  }
+  return shuffle([correct, ...wrong]);
 }
 
 /* Готовим текущий раунд: правильный трек и 4 варианта */
 export function startRound(game) {
   const track = game.answers[game.round];
-  game.current = { track, options: pickOptions(game.pool, track, isArtistMode(game)) };
+  game.current = { track, options: pickOptions(game.pool, track, { artistMode: isArtistMode(game) }) };
   return game.current;
 }
 
@@ -80,8 +146,15 @@ export function submitAnswer(game, choice, elapsedSec) {
 /* Превью не загрузилось: подменяем трек запасным или выкидываем раунд.
    Возвращает "replaced", "skipped" или "finished" */
 export function replaceCurrent(game) {
-  const spare = game.spare.shift();
-  if (spare) { game.answers[game.round] = spare; return "replaced"; }
+  if (game.spare.length) {
+    // Запасной трек тоже не должен повторять исполнителей других раундов
+    const others = game.answers.filter((_, i) => i !== game.round);
+    const clash = t => others.filter(o => sharesArtist(t, o)).length;
+    const i = isArtistMode(game) ? 0
+      : game.spare.reduce((best, t, j) => clash(t) < clash(game.spare[best]) ? j : best, 0);
+    game.answers[game.round] = game.spare.splice(i, 1)[0];
+    return "replaced";
+  }
   game.answers.splice(game.round, 1);
   game.total = game.answers.length;
   return game.round >= game.total ? "finished" : "skipped";
