@@ -27,7 +27,12 @@ export function soundOf(word) {
 }
 
 /* Строки после norm(). Пробелы не важны: "bi2" = "би 2" */
-const solid = s => soundOf(s.replace(/ /g, ""));
+const solidMemo = new Map(); // имена и названия повторяются — второй раз не считаем
+const solid = s => {
+  let r = solidMemo.get(s);
+  if (r == null) solidMemo.set(s, r = soundOf(s.replace(/ /g, "")));
+  return r;
+};
 export const sameText = (a, b) =>
   a === b || (hasCyrillic(a) !== hasCyrillic(b) && a !== "" && b !== "" && solid(a) === solid(b));
 

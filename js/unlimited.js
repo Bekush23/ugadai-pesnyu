@@ -27,5 +27,12 @@ export function pickFree(songs, recent, { skip = new Set(), ready = new Set() } 
   return ok.length ? ok[Math.floor(random() * ok.length)] : null;
 }
 
+/* Из какого магазина брать следующую песню. В «Все» русских песен раз в пять меньше, поэтому сначала
+   выбираем магазин (шансы равны), а потом песню: русские и зарубежные звучат примерно поровну */
+export function pickStore(songs, storeOfSong, random = Math.random) {
+  const stores = [...new Set(songs.map(storeOfSong))];
+  return stores[Math.floor(random() * stores.length)];
+}
+
 /* Запомнить песню как прозвучавшую */
 export const remember = (songs, recent, id) => [...recent, id].slice(-Math.max(repeatGap(songs), FREE_ARTIST_GAP));

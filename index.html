@@ -53,6 +53,13 @@
       <span class="dc-sub">Каждый день новые, одни на всех. Начните с 0,1&nbsp;секунды</span>
     </button>
 
+    <div class="free-card">
+      <div class="dc-top"><h2 class="fc-title"><span aria-hidden="true">∞</span> Без лимита</h2><span class="dc-status" id="fc-status"></span></div>
+      <p class="dc-sub">Случайные песни подряд, сколько захотите</p>
+      <div class="g-mode" id="fc-mix" role="group" aria-label="Какие песни"></div>
+      <button class="btn block" id="fc-play">Играть</button>
+    </div>
+
     <h2 class="section">Классика: 10 раундов по 10&nbsp;секунд, 4 варианта</h2>
     <div class="cats" id="cats"></div>
 
@@ -77,7 +84,7 @@
       <div class="chip" id="g-left"></div>
     </div>
     <nav class="g-tabs" id="g-tabs" aria-label="Жанры"></nav>
-    <div class="g-mode" role="group" aria-label="Режим">
+    <div class="g-mode" id="g-mode" role="group" aria-label="Режим">
       <button id="g-mode-day">Песня дня</button>
       <button id="g-mode-free">Без лимита</button>
     </div>
@@ -211,7 +218,7 @@
     <li><b>⏭</b> пропуск</li>
   </ul>
   <h3>Прошлые дни и «Без лимита»</h3>
-  <p>Пропущенные дни ждут внизу экрана. «Без лимита» — случайные песни подряд. На серию это не влияет.</p>
+  <p>Пропущенные дни ждут внизу экрана. «Без лимита» — случайные песни подряд: на главном экране из всех жанров, во вкладках из одного. На серию это не влияет.</p>
   <h3>Классика и игра по артисту</h3>
   <p>10 раундов, 4 варианта и 10&nbsp;секунд на ответ. Чем быстрее, тем больше очков, за серию верных — бонус.</p>
   <p class="keys">На компьютере отвечайте клавишами <span style="white-space:nowrap">1–4</span>, дальше — Enter.</p>

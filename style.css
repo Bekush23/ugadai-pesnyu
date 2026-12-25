@@ -194,6 +194,9 @@
   .dc-status{font-size:13px;font-weight:700;color:var(--yellow)}
   .dc-title{font-size:22px;font-weight:900;line-height:1.1}
   .dc-sub{font-size:14px;color:#e5dbff}
+  .free-card{margin:0 0 22px;padding:16px;border-radius:22px;background:var(--card);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  .free-card p{margin:4px 0 12px}
+  .fc-title{margin:0;font-size:20px;font-weight:900}
 
   .chip.back{border:0;color:var(--text);font:inherit;font-weight:800;font-size:14px;cursor:pointer}
 
@@ -384,7 +387,8 @@
 
   /* Переключатель «Песня дня / Без лимита» */
   .g-mode{display:flex;gap:4px;margin:0 0 12px;padding:4px;border-radius:14px;background:rgba(0,0,0,.25)}
-  .g-mode button{flex:1;min-height:40px;border:0;border-radius:11px;background:none;color:var(--muted);font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+  .g-mode[hidden]{display:none}
+  .g-mode button{flex:1 1 auto;min-height:40px;border:0;border-radius:11px;background:none;color:var(--muted);font:inherit;font-weight:800;font-size:14px;cursor:pointer}
   .g-mode button[aria-pressed="true"]{background:rgba(255,255,255,.14);color:var(--text)}
   .g-mode button:disabled{opacity:.4;cursor:default}
   .d-next[hidden]{display:none}

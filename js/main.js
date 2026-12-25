@@ -10,7 +10,7 @@ import { loadVisual, startVisual, stopVisual } from "./visualizer.js";
 import { initSound, initHelp } from "./sound-ui.js";
 import { copyText, siteUrl } from "./share.js";
 import { initInstall } from "./install.js";
-import { openGuess, renderGuessCard } from "./guess-ui.js";
+import { openGuess, openMix, renderGuessCard } from "./guess-ui.js";
 import {
   createGame, startRound, submitAnswer, replaceCurrent, nextRound,
   isArtistMode, isLastRound, averageTime, applyRecord, recordKey, shareClassicText
@@ -212,6 +212,7 @@ function goArtist() {
 }
 
 $("daily-card").onclick = () => openGuess(goHome);
+$("fc-play").onclick = () => openMix(goHome);
 $("rv-next").onclick = goNext;
 $("quit").onclick = () => { stopRound(); game = null; goHome(); };
 $("res-again").onclick = () => { if (game) startGame(game.mode); };

@@ -58,9 +58,16 @@ export function artistsOf(track) {
 export function sharesArtist(a, b) {
   const keys = artistsOf(b);
   if (artistsOf(a).some(x => keys.includes(x))) return true;
-  if (hasCyrillic(norm(a.artist)) === hasCyrillic(norm(b.artist))) return false;
-  const names = parseArtists(b.artist); // «Цой» и Tsoi: пишут по-разному, сверяем по звучанию
-  return parseArtists(a.artist).some(x => names.some(y => sameText(x, y)));
+  const A = spelling(a), B = spelling(b);
+  if (A.cyrillic === B.cyrillic) return false;
+  return A.names.some(x => B.names.some(y => sameText(x, y))); // «Цой» и Tsoi: пишут по-разному, сверяем по звучанию
+}
+/* Как записан исполнитель. Запоминаем: сравнений бывают сотни тысяч */
+const spellingMemo = new WeakMap();
+function spelling(track) {
+  let s = spellingMemo.get(track);
+  if (!s) spellingMemo.set(track, s = { cyrillic: hasCyrillic(norm(track.artist)), names: parseArtists(track.artist) });
+  return s;
 }
 
 export function hasWords(hay, needle) { return (" " + norm(hay) + " ").includes(" " + norm(needle) + " "); }

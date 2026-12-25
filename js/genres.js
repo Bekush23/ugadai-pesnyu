@@ -3,6 +3,8 @@ import { CATS } from "./categories.js";
 import { DAILY_SONGS } from "./daily-songs.js";
 import { DAY_ZERO } from "./days.js";
 import { SCHEDULES } from "./schedules/index.js";
+import { sameSong } from "./guess.js";
+import { normalizeTitle, sharesArtist } from "./tracks.js";
 
 const toSong = ([id, artist, title]) => ({ id, artist, title });
 const byId = Object.fromEntries(Object.entries(CATS).map(([cat, c]) => [cat, new Map(c.tracks.map(t => [t[0], toSong(t)]))]));
@@ -20,7 +22,39 @@ export const GENRES = [
   genre("legends", "Легенды"),
   genre("russian", "Русские")
 ];
-export const genreById = id => GENRES.find(g => g.id === id);
+
+/* ---- «Без лимита» на главном экране: песни нескольких жанров вперемешку ---- */
+
+/* Песни жанров одним списком. Одна и та же песня бывает в нескольких жанрах — берём её один раз.
+   country остаётся у каждой песни: в смеси они из разных магазинов */
+function mixSongs(parts) {
+  const byTitle = new Map(), out = [];
+  for (const g of parts) for (const s of g.songs) {
+    const key = normalizeTitle(s.title), same = byTitle.get(key) || [];
+    if (same.some(x => sameSong(x, s))) continue;
+    byTitle.set(key, [...same, s]);
+    out.push(g.country ? { ...s, country: g.country } : s);
+  }
+  return out;
+}
+const mix = (id, tab, name, parts) => {
+  let songs = null; // собираем, только когда понадобится
+  return { id, tab, name, parts, get songs() { return songs ??= mixSongs(parts); } };
+};
+const russian = GENRES.find(g => g.id === "russian");
+/* Порядок кнопок. У «Русских» песни и статистика общие с вкладкой жанра */
+export const MIXES = [
+  mix("mix-all", "Все", "Все песни", GENRES),
+  mix("mix-foreign", "Зарубежные", "Зарубежные", GENRES.filter(g => g !== russian)),
+  russian
+];
+export const genreById = id => GENRES.find(g => g.id === id) || MIXES.find(g => g.id === id);
+
+/* Номера, которые «Без лимита» сегодня не выдаёт: иначе он раскрыл бы песни дня */
+export function songsOfToday(genre, day) {
+  const today = (genre.parts || [genre]).map(g => songOfDay(g, day));
+  return new Set(genre.songs.filter(s => today.some(t => sharesArtist(t, s) && sameSong(t, s))).map(s => s.id));
+}
 
 /* Песня жанра в этот день. offset — запасная, если основной нет в iTunes: сдвиг одинаков
    у всех игроков, поэтому песня остаётся общей */

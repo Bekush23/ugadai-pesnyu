@@ -65,6 +65,11 @@ export function saveSettings(s) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
 
+/* ---- Что выбрано в «Без лимита» на главном экране ---- */
+const MIX_KEY = "ugadai-pesnyu-mix-v1";
+export function loadMix() { try { return localStorage.getItem(MIX_KEY); } catch { return null; } }
+export function saveMix(id) { try { localStorage.setItem(MIX_KEY, id); } catch {} }
+
 /* ---- Угадывание по попыткам: { жанр: { stats, today, days, free } } или null, если ещё не играли ---- */
 const GUESS_KEY = "ugadai-pesnyu-guess-v1";
 
