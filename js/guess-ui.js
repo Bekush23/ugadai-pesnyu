@@ -1,13 +1,13 @@
 /* Экран угадывания по попыткам: вкладки жанров, плеер, выбор песни, окно в конце.
    Правила — в guess.js, статистика — в stats.js, здесь только отрисовка и нажатия. */
-import { GUESS_STEPS } from "./config.js";
+import { GUESS_STEPS, PAST_DAYS } from "./config.js";
 import { GENRES, genreById } from "./genres.js";
 import { loadGenreTrack, allSongs } from "./catalog.js";
 import { findSongs, enterChoice } from "./search.js";
-import { applyTry, openSeconds, isLastTry, alreadyGuessed, actionFor, shareGuessText } from "./guess.js";
-import { genreData, saveToday } from "./guess-store.js";
-import { averageTries, visibleStreak, winRate } from "./stats.js";
-import { utcDay, dayNumber, msUntilNextDay, formatCountdown } from "./days.js";
+import { newGuessState, applyTry, openSeconds, isLastTry, alreadyGuessed, actionFor, shareGuessText } from "./guess.js";
+import { genreData, saveToday, saveArchive } from "./guess-store.js";
+import { averageTries, visibleStreak, winRate, archiveStats } from "./stats.js";
+import { utcDay, dayNumber, dayDate, archiveDays, msUntilNextDay, formatCountdown } from "./days.js";
 import { unlockClip, loadSound, playSound, stopSound, soundLength } from "./clip.js";
 import { appleMusicUrl } from "./tracks.js";
 import { copyText, siteUrl } from "./share.js";
@@ -23,7 +23,7 @@ const num = n => String(+n.toFixed(1)).replace(".", ",");
 const secWord = n => !Number.isInteger(n) ? "секунды" : n === 1 ? "секунду" : n >= 2 && n <= 4 ? "секунды" : "секунд";
 const seconds = n => num(n) + NB + secWord(n);
 
-/* Открытая песня: { genre, day, state, answer, track, sound } */
+/* Открытая песня: { genre, day, archive, state, answer, track, sound }; archive — день уже прошёл */
 let G = null;
 let picked = null;     // песня, выбранная из подсказок
 let playing = null;    // "clip" — отрывок на экране, "full" — песня целиком в окне
@@ -32,10 +32,10 @@ let countdown = 0;
 let goBack = null;
 
 /* ---- Карточка на главном экране ---- */
-const progress = g => {
-  const s = genreData(g.id).today;
-  return s.done ? (s.won ? "won" : "lost") : s.guesses.length ? "started" : "new";
-};
+const stateMark = s => !s ? "new" : s.done ? (s.won ? "won" : "lost") : s.guesses.length ? "started" : "new";
+const progress = g => stateMark(genreData(g.id).today);
+const MARK = { won: "✔", lost: "✘", started: "…", new: "" };
+const MARK_WORD = { won: ", угадано", lost: ", не угадано", started: ", начато", new: "" };
 export function renderGuessCard() {
   const done = GENRES.filter(g => genreData(g.id).today.done).length;
   const started = GENRES.find(g => progress(g) === "started");
@@ -51,12 +51,12 @@ export function openGuess(back) {
   return openGenre((by("started") || by("new") || GENRES[0]).id);
 }
 
-async function openGenre(id) {
+async function openGenre(id, day = utcDay()) {
   const token = ++opening;
   unlockClip(); // в обработчике нажатия: иначе iPhone не разрешит звук
   halt();
   homeError("");
-  const genre = genreById(id), day = utcDay();
+  const genre = genreById(id), archive = day < utcDay();
   showLoading();
   $("loading-text").textContent = `Загружаем песню: ${genre.name}…`;
   let song, sound;
@@ -72,15 +72,63 @@ async function openGenre(id) {
     return;
   }
   if (token !== opening) return;
-  G = { genre, day, state: genreData(id).today, ...song, sound };
+  const data = genreData(id);
+  G = { genre, day, archive, state: archive ? data.days[day] || newGuessState(day) : data.today, ...song, sound };
   picked = null;
   $("g-input").value = "";
   closeList();
   render();
   show("scr-guess");
-  $("g-tabs").querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  centerTab("g-tabs");
   startCountdown();
 }
+
+/* ---- Прошлые дни ---- */
+
+/* Плитка дня: номер, дата, отметка */
+function dayTile(genre, { day, num: n, state }, locked) {
+  const b = document.createElement("button"), p = stateMark(state);
+  const date = dayDate(day).toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" });
+  b.className = "day " + p;
+  b.append(span("day-n", "#" + n), span("day-d", date), span("day-m", MARK[p] || "▶"));
+  b.setAttribute("aria-label", `День ${n}, ${date}${MARK_WORD[p] || ", не сыгран"}`);
+  if (G?.archive && G.day === day && G.genre === genre) b.setAttribute("aria-current", "true");
+  else if (locked) { b.disabled = true; b.title = "Сначала закончите эту песню"; }
+  b.onclick = () => { if (!b.hasAttribute("aria-current")) openGenre(genre.id, day); };
+  return b;
+}
+const pastDays = genre => archiveDays(genreData(genre.id).days, utcDay());
+
+function renderPast() {
+  const all = pastDays(G.genre), locked = isLocked();
+  $("g-past").hidden = !all.length;
+  $("g-days").replaceChildren(...all.slice(0, PAST_DAYS).map(d => dayTile(G.genre, d, locked)));
+  $("g-all-days").disabled = locked;
+}
+
+/* Полный список дней жанра. Отсюда можно посмотреть и другие жанры */
+function openArchive(genre) {
+  opening++;
+  halt();
+  G = null;
+  const all = pastDays(genre), { won, played } = archiveStats(genreData(genre.id).days);
+  $("arch-title").textContent = "Прошлые дни: " + genre.name;
+  $("arch-sum").textContent = played ? `Угадано ${won} из ${played}` : "";
+  $("arch-tabs").replaceChildren(...GENRES.map(g => {
+    const b = document.createElement("button");
+    b.className = "g-tab";
+    b.textContent = g.name;
+    if (g === genre) b.setAttribute("aria-current", "true");
+    b.onclick = () => { if (g !== genre) openArchive(g); };
+    return b;
+  }));
+  $("arch-days").replaceChildren(...all.map(d => dayTile(genre, d, false)));
+  $("arch-empty").hidden = all.length > 0;
+  $("arch-back").onclick = () => openGenre(genre.id);
+  show("scr-archive");
+  centerTab("arch-tabs");
+}
+const centerTab = id => $(id).querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
 
 /* Остановить звук и таймер, закрыть окно */
 function halt() {
@@ -89,7 +137,9 @@ function halt() {
   clearInterval(countdown);
   if ($("g-end").open) $("g-end").close();
 }
+/* Из прошедшего дня — к списку дней, из сегодняшнего — в меню */
 function leave() {
+  if (G?.archive) { openArchive(G.genre); return; }
   opening++;
   halt();
   G = null;
@@ -97,28 +147,35 @@ function leave() {
 }
 
 /* ---- Отрисовка ---- */
+/* Песня начата и не закончена: уйти на другую можно только через «←» */
+const isLocked = () => G.state.guesses.length > 0 && !G.state.done;
+
 function render() {
-  const { genre, day, state } = G, n = state.guesses.length;
-  $("g-num").textContent = `${genre.name} #${dayNumber(day)}`;
+  const { genre, day, archive, state } = G, n = state.guesses.length;
+  $("g-num").textContent = `${archive ? "Архив: " : ""}${genre.name} #${dayNumber(day)}`;
+  $("g-back").textContent = archive ? "← Дни" : "← Меню";
+  $("g-back").setAttribute("aria-label", archive ? "К прошлым дням" : "В меню");
   $("g-left").textContent = state.done ? (state.won ? "Угадано!" : "Не угадано") : `Попытка ${n + 1}/${TRIES}`;
   renderTabs();
   renderBar();
   renderTries();
   renderForm();
+  renderPast();
 }
 
 function renderTabs() {
-  const locked = G.state.guesses.length > 0 && !G.state.done;
+  const locked = isLocked();
   const box = $("g-tabs");
   box.innerHTML = "";
   for (const g of GENRES) {
-    const b = document.createElement("button"), p = progress(g), mark = { won: "✔", lost: "✘", started: "…" }[p];
+    const b = document.createElement("button"), p = progress(g), mark = MARK[p];
     b.className = "g-tab " + p;
     b.textContent = g.name + (mark ? " " + mark : "");
-    b.setAttribute("aria-label", g.name + { won: ", угадано", lost: ", не угадано", started: ", начато", new: "" }[p]);
+    b.setAttribute("aria-label", g.name + MARK_WORD[p]);
     if (g === G.genre) b.setAttribute("aria-current", "true");
-    else if (locked) { b.disabled = true; b.title = "Сначала закончите эту песню"; }
-    b.onclick = () => { if (g !== G.genre) openGenre(g.id); };
+    if (locked && (g !== G.genre || G.archive)) { b.disabled = true; b.title = "Сначала закончите эту песню"; }
+    // Вкладка всегда ведёт к сегодняшней песне, в том числе из архива
+    b.onclick = () => { if (g !== G.genre || G.archive) openGenre(g.id); };
     box.appendChild(b);
   }
 }
@@ -228,7 +285,7 @@ function submit() {
   }
   hush();
   G.state = applyTry(G.state, picked, G.answer);
-  saveToday(G.genre.id, G.state);
+  (G.archive ? saveArchive : saveToday)(G.genre.id, G.state);
   picked = null;
   $("g-input").value = "";
   render();
@@ -244,7 +301,9 @@ const nextGenre = () => {
   return [...GENRES.slice(i + 1), ...GENRES.slice(0, i)].find(g => !genreData(g.id).today.done);
 };
 function openEnd() {
-  const { state, track, genre, day } = G, { stats } = genreData(genre.id);
+  const { state, track, genre, day, archive } = G, data = genreData(genre.id);
+  // Дни из архива не влияют на серию и статистику дня — у них свой счёт
+  const stats = archive ? archiveStats(data.days) : data.stats;
   const v = $("ge-verdict");
   v.textContent = state.won ? `Угадано с ${state.guesses.length}-й попытки!` : "В этот раз не вышло";
   v.className = "verdict " + (state.won ? "good" : "bad");
@@ -256,10 +315,10 @@ function openEnd() {
   $("ge-pos").style.width = "0";
   $("ge-copied").textContent = "";
 
-  $("ge-stats-title").textContent = "Статистика: " + genre.name;
+  $("ge-stats-title").textContent = (archive ? "Архив: " : "Статистика: ") + genre.name;
   const avg = averageTries(stats);
   $("ge-stats").replaceChildren(...[
-    [stats.played, "сыграно"], [winRate(stats) + "%", "побед"], [visibleStreak(stats, day), "серия"],
+    [stats.played, "сыграно"], [winRate(stats) + "%", "побед"], archive ? [stats.won, "угадано"] : [visibleStreak(stats, day), "серия"],
     [avg == null ? "—" : num(avg), "попыток в\u00a0среднем"]
   ].map(([n, label]) => {
     const d = document.createElement("div"), b = document.createElement("b");
@@ -271,19 +330,19 @@ function openEnd() {
   const max = Math.max(1, ...stats.dist);
   $("ge-dist").replaceChildren(...stats.dist.map((n, k) => {
     const r = document.createElement("div"), b = span("b", n);
-    const now = state.won && state.guesses.length === k + 1;
+    const now = state.won && state.guesses.length === k + 1 && !(archive && state.live);
     r.className = "r";
     b.style.width = Math.max(8, 100 * n / max) + "%";
     if (now) b.classList.add("today");
     r.append(span("", k + 1), b);
-    r.setAttribute("aria-label", `С ${k + 1}-й попытки: ${n}${now ? ", сегодня" : ""}`);
+    r.setAttribute("aria-label", `С ${k + 1}-й попытки: ${n}${now ? ", эта песня" : ""}`);
     return r;
   }));
 
-  const next = nextGenre();
-  $("ge-next").hidden = !next;
-  $("ge-all").hidden = !!next;
-  if (next) $("ge-next").textContent = "Следующий жанр: " + next.name;
+  const next = archive ? null : nextGenre();
+  $("ge-next").hidden = !next && !archive;
+  $("ge-all").hidden = !!next || archive;
+  $("ge-next").textContent = archive ? "К прошлым дням" : next ? "Следующий жанр: " + next.name : "";
   renderPlay();
   $("g-end").showModal ? $("g-end").showModal() : $("g-end").setAttribute("open", "");
   $("g-end").scrollTop = 0;
@@ -291,7 +350,7 @@ function openEnd() {
 
 async function share() {
   $("ge-copied").textContent = await copyText(
-    shareGuessText({ state: G.state, genre: G.genre.name, num: dayNumber(G.day), url: siteUrl() }));
+    shareGuessText({ state: G.state, genre: G.genre.name + (G.archive ? " · архив" : ""), num: dayNumber(G.day), url: siteUrl() }));
 }
 
 /* ---- Таймер до новых песен ---- */
@@ -299,7 +358,7 @@ function startCountdown() {
   clearInterval(countdown);
   const tick = () => {
     $("g-countdown").textContent = formatCountdown(msUntilNextDay());
-    if (G && utcDay() !== G.day) openGenre(G.genre.id); // наступил новый день
+    if (G && !G.archive && utcDay() !== G.day) openGenre(G.genre.id); // наступил новый день
   };
   tick();
   if (G) countdown = setInterval(tick, 1000);
@@ -362,7 +421,8 @@ $("g-result").onclick = openEnd;
 $("g-form").addEventListener("submit", e => { e.preventDefault(); submit(); });
 $("ge-play").onclick = playFull;
 $("ge-share").onclick = share;
-$("ge-next").onclick = () => { const g = nextGenre(); if (g) openGenre(g.id); };
+$("g-all-days").onclick = () => openArchive(G.genre);
+$("ge-next").onclick = () => { if (G.archive) { leave(); return; } const g = nextGenre(); if (g) openGenre(g.id); };
 $("ge-close").onclick = () => $("g-end").close();
 $("g-end").addEventListener("click", e => { if (e.target === $("g-end")) $("g-end").close(); });
 $("g-end").addEventListener("close", () => { if (G) hush(); });

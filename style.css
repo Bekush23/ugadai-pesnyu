@@ -359,3 +359,25 @@
   .g-end .btn{margin-top:0}
   .ge-btns p{text-align:center}
   @media (max-width:380px){.g-tabs{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}}
+
+  /* ===== Прошлые дни ===== */
+  .g-past-top{display:flex;justify-content:space-between;align-items:center}
+  .g-past-top h2.section{margin:0 2px}
+  .g-past-top .link-btn{margin:0;min-height:44px;padding:0 4px}
+  .g-past-top .link-btn:disabled{opacity:.4;cursor:default}
+  .g-days{display:flex;gap:8px;margin:0 -16px;padding:2px 16px 18px;overflow-x:auto;scrollbar-width:none}
+  .g-days::-webkit-scrollbar{display:none}
+  .day{display:grid;justify-items:center;gap:2px;min-width:68px;padding:10px 6px;border:0;border-radius:14px;cursor:pointer;
+    font:inherit;color:var(--text);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .g-days .day{flex:none}
+  .day-n{font-weight:900} .day-d{font-size:12px;color:var(--muted);white-space:nowrap}
+  .day-m{font-weight:800;color:var(--muted);line-height:1.2}
+  .day.won .day-m{color:var(--good)} .day.lost .day-m{color:#ff8b96} .day.started .day-m{color:var(--yellow)}
+  .day[aria-current]{box-shadow:inset 0 0 0 2px var(--cyan)}
+  .day:disabled{opacity:.4;cursor:default}
+  .day:focus-visible{outline-offset:-3px}
+  .arch-title{margin:4px 0 6px;font-size:22px;font-weight:900}
+  .arch-note{margin:0 0 16px;color:var(--muted);font-size:14px}
+  .arch-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+  @media (max-width:380px){.g-days{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}}
+  .chip:empty{display:none}

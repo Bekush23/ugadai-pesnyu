@@ -102,6 +102,26 @@
     <button class="btn block" id="g-result" hidden>Показать результат</button>
     <ol class="d-tries" id="g-tries" aria-label="Попытки"></ol>
     <div class="d-next">Новые песни через <b id="g-countdown">--:--:--</b></div>
+    <div class="g-past" id="g-past">
+      <div class="g-past-top">
+        <h2 class="section">Прошлые дни</h2>
+        <button class="link-btn" id="g-all-days">Все дни</button>
+      </div>
+      <div class="g-days" id="g-days"></div>
+    </div>
+  </section>
+
+  <!-- Все прошедшие дни жанра -->
+  <section class="screen" id="scr-archive">
+    <div class="hud">
+      <button class="chip back" id="arch-back">← Сегодня</button>
+      <div class="chip" id="arch-sum"></div>
+    </div>
+    <nav class="g-tabs" id="arch-tabs" aria-label="Жанры"></nav>
+    <h1 class="arch-title" id="arch-title"></h1>
+    <p class="arch-note">Эти дни не влияют на серию и статистику «Песен дня».</p>
+    <div class="arch-days" id="arch-days"></div>
+    <p class="arch-note" id="arch-empty" hidden>Прошедших дней пока нет. Загляните завтра.</p>
   </section>
 
   <!-- Загрузка -->
