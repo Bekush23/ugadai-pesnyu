@@ -10,10 +10,13 @@ URL="${URL%/}"
 cd "$(dirname "$0")/.."
 
 mkdir -p "$OUT"
-cp -R style.css js assets "$OUT/"
+cp -R style.css js assets manifest.webmanifest "$OUT/"
 sed "s|__SITE_URL__|$URL|g" index.html > "$OUT/index.html"
 
 if grep -q "__SITE_URL__" "$OUT/index.html"; then echo "Адрес сайта не подставился" >&2; exit 1; fi
 grep -q "content=\"$URL/assets/og-image.png\"" "$OUT/index.html" || { echo "В index.html нет og:image" >&2; exit 1; }
 [ -f "$OUT/assets/og-image.png" ] || { echo "Нет картинки assets/og-image.png" >&2; exit 1; }
+for icon in $(grep -o 'assets/[^"]*' manifest.webmanifest); do
+  [ -f "$OUT/$icon" ] || { echo "Нет иконки из манифеста: $icon" >&2; exit 1; }
+done
 echo "Готово: $OUT для $URL"

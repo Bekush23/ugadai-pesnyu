@@ -1,7 +1,7 @@
 /* Логика классической игры: состояние, варианты ответа, очки, рекорды.
    Здесь нет DOM, звука и таймеров — только данные. Поэтому это легко тестировать. */
 import { ROUNDS, CLIP_SEC } from "./config.js";
-import { shuffle, artistsOf, sharesArtist } from "./tracks.js";
+import { shuffle, artistsOf, sharesArtist, normalizeArtist } from "./tracks.js";
 
 const defaultWarn = msg => globalThis.console?.warn?.(msg);
 
@@ -170,6 +170,23 @@ export const isLastRound = game => game.round + 1 >= game.total;
 
 export function averageTime(game) {
   return game.times.length ? game.times.reduce((a, b) => a + b, 0) / game.times.length : null;
+}
+
+/* Ключ рекорда: у каждой категории и у каждого артиста свой */
+export function recordKey(mode, artistName = "") {
+  if (mode.type === "cat") return mode.id;
+  return "artist:" + (normalizeArtist(artistName) || artistName.trim().toLowerCase());
+}
+
+/* Текст для «Поделиться» после классики */
+export function shareClassicText(game, label, url = "") {
+  return [
+    `🎵 Угадай песню — ${label}`,
+    `✅ Угадано: ${game.correct}/${game.total}`,
+    `🏆 Очки: ${game.score}`,
+    `🔥 Лучшая серия: ${game.bestStreak}`,
+    url
+  ].filter(Boolean).join("\n");
 }
 
 /* Обновляем рекорды (объект не мутируем) → { records, isNew, prevBest } */

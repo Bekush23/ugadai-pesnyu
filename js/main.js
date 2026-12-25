@@ -8,10 +8,12 @@ import * as audio from "./audio.js";
 import * as ui from "./ui.js";
 import { loadVisual, startVisual, stopVisual } from "./visualizer.js";
 import { initSound, initHelp } from "./sound-ui.js";
-import { openDaily, renderDailyCard } from "./daily-ui.js";
+import { copyText, siteUrl } from "./share.js";
+import { initInstall } from "./install.js";
+import { openDaily, openArchive, renderDailyCard } from "./daily-ui.js";
 import {
   createGame, startRound, submitAnswer, replaceCurrent, nextRound,
-  isArtistMode, isLastRound, averageTime, applyRecord
+  isArtistMode, isLastRound, averageTime, applyRecord, recordKey, shareClassicText
 } from "./game.js";
 
 const { $ } = ui;
@@ -69,15 +71,15 @@ async function startGame(mode) {
   ui.homeError("");
   audio.unlockAudio();
   ui.showLoading();
-  let pool, label, recKey;
+  let pool, label;
   try {
     if (mode.type === "cat") {
-      label = CATS[mode.id].name; recKey = mode.id;
+      label = CATS[mode.id].name;
       pool = await buildCategoryPool(mode.id, { onProgress: ui.loadingProgress, onRetry: showRetry });
       if (pool.length < MIN_POOL) throw new Error("few");
     } else {
       const r = await buildArtistPool(mode.query, { onRetry: showRetry });
-      pool = r.pool; label = r.name; recKey = "artist";
+      pool = r.pool; label = r.name;
       if (pool.length < MIN_ARTIST_POOL) {
         ui.show("scr-home");
         ui.homeError(pool.length
@@ -94,7 +96,7 @@ async function startGame(mode) {
     return;
   }
 
-  game = createGame({ mode, label, recKey, pool });
+  game = createGame({ mode, label, recKey: recordKey(mode, label), pool });
   ui.setCategoryLabel(modeLabel());
   ui.show("scr-game");
   playRound();
@@ -214,6 +216,10 @@ $("daily-card").onclick = () => openDaily(goHome);
 $("rv-next").onclick = goNext;
 $("quit").onclick = () => { stopRound(); game = null; goHome(); };
 $("res-again").onclick = () => { if (game) startGame(game.mode); };
+$("res-share").onclick = async () => {
+  if (game) $("res-copied").textContent = await copyText(shareClassicText(game, modeLabel(), siteUrl()));
+};
+$("arch-open").onclick = () => openArchive(goHome);
 $("res-menu").onclick = goHome;
 $("artist-go").onclick = goArtist;
 $("artist-input").addEventListener("keydown", e => { if (e.key === "Enter") goArtist(); });
@@ -228,4 +234,5 @@ document.addEventListener("keydown", e => {
 ui.buildEqualizer();
 initSound();
 initHelp();
+initInstall();
 goHome();

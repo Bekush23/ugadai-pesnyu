@@ -1,6 +1,7 @@
 /* Отрисовка экранов. Только DOM: никакой логики игры и запросов.
    Данные из iTunes всегда вставляем через textContent, не через innerHTML. */
 import { CLIP_SEC } from "./config.js";
+import { isArtistMode } from "./game.js";
 import { appleMusicUrl } from "./tracks.js";
 import { reducedMotion, scrollBehavior } from "./motion.js";
 
@@ -155,12 +156,14 @@ export const isGameScreen = () => $("scr-game").classList.contains("active");
 
 /* ---- Итоги ---- */
 export function renderResult({ game, label, isNew, prevBest, avg }) {
+  const artist = isArtistMode(game);
   $("res-cat").textContent = label;
+  $("res-copied").textContent = "";
   $("res-score").textContent = fmt(game.score);
   $("res-newrec").classList.toggle("show", isNew);
   $("res-best").textContent = isNew
-    ? (prevBest ? `Прошлый рекорд: ${fmt(prevBest)}` : "Первый рекорд в этой категории")
-    : `Рекорд категории: ${fmt(prevBest)}`;
+    ? (prevBest ? `Прошлый рекорд: ${fmt(prevBest)}` : (artist ? "Первый рекорд по этому артисту" : "Первый рекорд в этой категории"))
+    : `${artist ? "Рекорд по артисту" : "Рекорд категории"}: ${fmt(prevBest)}`;
   $("res-correct").textContent = `${game.correct}/${game.total}`;
   $("res-streak").textContent = game.bestStreak;
   $("res-avg").textContent = avg == null ? "—" : avg.toFixed(1) + " с";

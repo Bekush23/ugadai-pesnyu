@@ -6,6 +6,7 @@ import "./game.test.js";
 import "./data.test.js";
 import "./daily.test.js";
 import "./polish.test.js";
+import "./archive.test.js";
 
 const out = globalThis.print || globalThis.console.log;
 const results = await run();

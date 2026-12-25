@@ -134,7 +134,8 @@ export function fadeOut(ms = 700) {
   fading = true;
   const v0 = player.volume, t0 = performance.now();
   const step = now => {
-    const k = Math.min(1, (now - t0) / ms);
+    // Время кадра бывает чуть раньше t0: без нижней границы громкость вышла бы за 1 и браузер бросил бы ошибку
+    const k = Math.min(1, Math.max(0, (now - t0) / ms));
     player.volume = v0 * (1 - k);
     if (k < 1) fadeRaf = requestAnimationFrame(step);
     else { player.pause(); cancelFade(); }

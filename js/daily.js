@@ -127,11 +127,11 @@ export function alreadyTried(state, text) {
 /* ---- «Поделиться»: сетка эмодзи без спойлера ---- */
 const EMOJI = { wrong: "🟥", skip: "⬛", correct: "🟩" };
 
-export function shareText(state, num, url = "") {
+export function shareText(state, num, url = "", archive = false) {
   const cells = state.guesses.map(g => EMOJI[g.type]);
   while (cells.length < MAX_TRIES) cells.push("⬜");
   const score = state.won ? `${state.guesses.length}/${MAX_TRIES}` : `X/${MAX_TRIES}`;
-  return [`🎵 Угадай песню — день #${num}  ${score}`, `🔊${cells.join("")}`, url].filter(Boolean).join("\n");
+  return [`🎵 Угадай песню — день #${num}${archive ? " (архив)" : ""}  ${score}`, `🔊${cells.join("")}`, url].filter(Boolean).join("\n");
 }
 
 /* ---- Статистика ----
@@ -162,3 +162,40 @@ export function visibleStreak(stats, today) {
 }
 
 export const winRate = s => s.played ? Math.round(100 * s.won / s.played) : 0;
+
+/* ---- Архив ----
+   Всё хранилище режима: { stats, today, days }.
+   days: { номер дня: { ...состояние, live } }. live: true — день сыгран вовремя и уже учтён
+   в общей статистике; false — сыгран из архива, в общую статистику и серию не идёт. */
+export const dayDate = day => new Date(day * DAY_MS);
+
+/* Приводим сохранённое к текущему дню. Наступил новый день — вчерашний уходит в days;
+   если он не закончен, его можно доиграть в архиве с того же места. */
+export function rollover(data, day) {
+  let stats = { ...emptyStats(), ...(data?.stats || {}) };
+  const days = { ...(data?.days || {}) };
+  const saved = data?.today;
+  // Подстраховка: день закончен, но в статистику не попал (например, закрыли вкладку)
+  if (saved?.done && (stats.lastDay ?? -1) < saved.day) stats = updateStats(stats, saved);
+  if (saved?.day === day) return { stats, today: saved, days };
+  if (saved?.guesses?.length && saved.day < day && !days[saved.day]) days[saved.day] = { ...saved, live: saved.done };
+  return { stats, today: newDailyState(day), days };
+}
+
+/* Прошедшие дни от нового к старому: [{ day, num, state | null }] */
+export function archiveDays(days, today) {
+  const out = [];
+  for (let day = today - 1; day >= DAY_ZERO; day--) out.push({ day, num: day - DAY_ZERO + 1, state: days[day] || null });
+  return out;
+}
+
+/* Статистика архива: только дни, сыгранные из архива */
+export function archiveStats(days) {
+  const s = { played: 0, won: 0, dist: [0, 0, 0, 0, 0, 0] };
+  for (const d of Object.values(days)) {
+    if (d.live || !d.done) continue;
+    s.played++;
+    if (d.won) { s.won++; s.dist[d.guesses.length - 1]++; }
+  }
+  return s;
+}

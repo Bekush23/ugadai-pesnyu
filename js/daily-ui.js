@@ -3,11 +3,12 @@
 import * as audio from "./audio.js";
 import { loadDailyTrack, songSuggestions, findSuggestions } from "./catalog.js";
 import {
-  STAGES, MAX_TRIES, utcDay, dayNumber, msUntilNextDay, formatCountdown,
+  STAGES, MAX_TRIES, utcDay, dayDate, dayNumber, rollover, archiveDays, archiveStats, msUntilNextDay, formatCountdown,
   newDailyState, applyGuess, currentStage, alreadyTried, shareText,
-  emptyStats, updateStats, visibleStreak, winRate
+  updateStats, visibleStreak, winRate
 } from "./daily.js";
 import { loadDaily, saveDaily } from "./storage.js";
+import { copyText, siteUrl } from "./share.js";
 import { appleMusicUrl } from "./tracks.js";
 import { scrollBehavior } from "./motion.js";
 import { $, show, showLoading, loadingNote, homeError } from "./ui.js";
@@ -17,45 +18,56 @@ const ICON = { wrong: "✘", skip: "⏭", correct: "✔" };
 const secWord = n => n === 1 ? "секунду" : (n >= 2 && n <= 4 ? "секунды" : "секунд");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-/* Текущий день: { day, num, track, state, stats } */
+/* Открытый день: { day, num, track, state, stats, archive }. В архиве stats нет: они считаются из days */
 let D = null;
 let playing = false;
 let countdownTimer = 0;
 let onBack = null;
 
 /* ---- Хранение ---- */
-function loadToday(date = new Date()) {
-  const day = utcDay(date);
-  const data = loadDaily();
-  let stats = { ...emptyStats(), ...(data.stats || {}) };
-  const state = data.today?.day === day ? data.today : newDailyState(day);
-  // Подстраховка: день закончен, но в статистику не попал (например, закрыли вкладку)
-  if (state.done && stats.lastDay !== day) stats = updateStats(stats, state);
-  return { day, num: dayNumber(date), state, stats };
+const stored = () => rollover(loadDaily(), utcDay());
+
+function persist() {
+  if (D.archive) {
+    const data = stored();
+    data.days[D.day] = { ...D.state, live: false };
+    saveDaily(data);
+  } else {
+    saveDaily({ ...rollover(loadDaily(), D.day), stats: D.stats, today: D.state });
+  }
 }
-const persist = () => saveDaily({ stats: D.stats, today: D.state });
 
 /* ---- Карточка на главном экране ---- */
 export function renderDailyCard() {
-  const t = loadToday();
-  $("dc-num").textContent = `Песня дня #${t.num}`;
-  const s = t.state;
+  const s = stored().today;
+  $("dc-num").textContent = `Песня дня #${dayNumber()}`;
   $("dc-status").textContent = s.done
     ? (s.won ? `✔ Угадано за ${s.guesses.length}/${MAX_TRIES}` : "✘ Не угадано — завтра новая")
     : (s.guesses.length ? `Попытка ${s.guesses.length + 1}/${MAX_TRIES}` : "Новая песня!");
 }
 
 /* ---- Открыть экран ---- */
-export async function openDaily(back) {
+/* Песня сегодняшнего дня */
+export function openDaily(back) {
+  const day = utcDay();
+  const { stats, today } = stored();
+  return openDay({ day, state: today, stats, archive: false }, back);
+}
+
+/* Прошедший день из архива: сыграть, доиграть или посмотреть результат */
+function openArchiveDay(day, back) {
+  return openDay({ day, state: stored().days[day] || newDailyState(day), archive: true }, back);
+}
+
+async function openDay(next, back) {
   onBack = back;
   audio.unlockAudio(); // в обработчике нажатия: iPhone разрешит звук и дальше
   homeError("");
   showLoading();
-  $("loading-text").textContent = "Загружаем песню дня…";
-  const today = loadToday();
+  $("loading-text").textContent = next.archive ? "Загружаем песню…" : "Загружаем песню дня…";
   let track;
   try {
-    track = await loadDailyTrack(new Date(), {
+    track = await loadDailyTrack(dayDate(next.day), {
       onRetry: (sec, n) => loadingNote(`iTunes не ответил — пробуем ещё раз через ${sec} с (попытка ${n} из 3)…`)
     });
     await audio.loadClip(track.preview, { randomStart: false });
@@ -64,11 +76,49 @@ export async function openDaily(back) {
     homeError("Не получилось загрузить песню дня. Проверьте интернет и попробуйте ещё раз через минуту.");
     return;
   }
-  D = { ...today, track };
+  D = { ...next, num: dayNumber(dayDate(next.day)), track };
+  $("d-msg").textContent = "";
+  $("d-input").value = "";
   buildBar();
   render();
   show("scr-daily");
-  startCountdown();
+  if (!D.archive) startCountdown();
+}
+
+/* ---- Список архива ---- */
+export function openArchive(back) {
+  const today = utcDay();
+  const { days } = stored();
+  const s = archiveStats(days);
+  $("arch-sum").textContent = `Угадано: ${s.won} из ${s.played}`;
+  $("arch-back").onclick = back;
+  const list = $("arch-list");
+  list.innerHTML = "";
+  const thisYear = new Date().getUTCFullYear();
+  for (const { day, num, state } of archiveDays(days, today)) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.className = "arch-day" + (state?.done ? (state.won ? " won" : " lost") : "");
+    b.innerHTML = '<span class="no"></span><span class="dt"></span><span class="st"></span>';
+    const date = dayDate(day);
+    b.children[0].textContent = "#" + num;
+    b.children[1].textContent = date.toLocaleDateString("ru-RU", {
+      day: "numeric", month: "long", timeZone: "UTC", ...(date.getUTCFullYear() === thisYear ? {} : { year: "numeric" })
+    });
+    b.children[2].textContent = !state ? "Играть"
+      : !state.done ? `Продолжить: ${state.guesses.length + 1}/${MAX_TRIES}`
+      : state.won ? `✔ ${state.guesses.length}/${MAX_TRIES}` : "✘ Не угадано";
+    b.onclick = () => openArchiveDay(day, () => openArchive(back));
+    li.appendChild(b);
+    list.appendChild(li);
+  }
+  if (!list.children.length) {
+    const li = document.createElement("li");
+    li.className = "arch-empty";
+    li.textContent = "Пока пусто: сегодня первый день игры.";
+    list.appendChild(li);
+  }
+  show("scr-archive");
 }
 
 function leave() {
@@ -94,7 +144,9 @@ function buildBar() {
 function render() {
   const { state, num } = D;
   const i = state.guesses.length;
-  $("d-num").textContent = `Песня дня #${num}`;
+  $("d-num").textContent = (D.archive ? "Архив #" : "Песня дня #") + num;
+  $("d-back").textContent = D.archive ? "← Архив" : "← Меню";
+  $("d-back").setAttribute("aria-label", D.archive ? "Назад в архив" : "В меню");
   $("d-left").textContent = state.done ? (state.won ? "Угадано!" : "Не угадано") : `Попытка ${i + 1}/${MAX_TRIES}`;
 
   // Попытки
@@ -137,7 +189,11 @@ function render() {
 }
 
 function renderEnd() {
-  const { state, track, stats, day } = D;
+  const { state, track, day, archive } = D;
+  const stats = archive ? archiveStats(stored().days) : D.stats;
+  $("d-next").hidden = archive;
+  $("d-archive").textContent = archive ? "Назад в архив" : "Прошлые песни дня";
+  $("d-stats-title").textContent = archive ? "Статистика архива" : "Статистика";
   $("d-img").src = track.art;
   $("d-img").alt = "Обложка: " + track.title;
   const v = $("d-verdict");
@@ -150,8 +206,9 @@ function renderEnd() {
 
   const box = $("d-stats");
   box.innerHTML = "";
-  [[stats.played, "сыграно"], [winRate(stats) + "%", "побед"], [visibleStreak(stats, day), "серия"], [stats.maxStreak, "лучшая"]]
-    .forEach(([n, label]) => {
+  const tiles = [[stats.played, "сыграно"], [winRate(stats) + "%", "побед"]];
+  if (!archive) tiles.push([visibleStreak(stats, day), "серия"], [stats.maxStreak, "лучшая"]);
+  tiles.forEach(([n, label]) => {
       const d = document.createElement("div");
       d.className = "stat";
       d.innerHTML = "<b></b><span></span>";
@@ -215,7 +272,7 @@ function guess(text) {
   D.state = applyGuess(D.state, text, D.track, songSuggestions().known);
   const last = D.state.guesses[D.state.guesses.length - 1];
   if (D.state.done) {
-    D.stats = updateStats(D.stats, D.state);
+    if (!D.archive) D.stats = updateStats(D.stats, D.state);
     $("d-msg").textContent = D.state.won ? "Верно! 🎉" : "Попытки закончились";
   } else {
     const n = currentStage(D.state);
@@ -230,22 +287,7 @@ function guess(text) {
 
 /* ---- Поделиться ---- */
 async function share() {
-  const url = location.origin + location.pathname;
-  const text = shareText(D.state, D.num, url);
-  const done = msg => { $("d-copied").textContent = msg; };
-  try {
-    await navigator.clipboard.writeText(text);
-    done("Скопировано! Вставьте в чат 🙂");
-  } catch {
-    // Запасной способ для старых браузеров и страниц без https
-    const ta = document.createElement("textarea");
-    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    let ok = false;
-    try { ok = document.execCommand("copy"); } catch {}
-    ta.remove();
-    done(ok ? "Скопировано! Вставьте в чат 🙂" : "Не удалось скопировать. Текст: " + text);
-  }
+  $("d-copied").textContent = await copyText(shareText(D.state, D.num, siteUrl(), D.archive));
 }
 
 /* ---- Таймер до следующей песни ---- */
@@ -292,6 +334,13 @@ function moveActive(delta) {
 
 /* ---- События (один раз при загрузке модуля) ---- */
 $("d-back").onclick = leave;
+$("d-archive").onclick = () => {
+  // Из архива — назад в архив, с сегодняшней песни — в архив, а оттуда в меню
+  const home = onBack;
+  if (D.archive) { leave(); return; }
+  leave();
+  openArchive(home);
+};
 $("d-play").onclick = togglePlay;
 $("d-skip").onclick = () => guess(null);
 $("d-share").onclick = share;

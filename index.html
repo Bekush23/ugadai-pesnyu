@@ -21,6 +21,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Угадай песню">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -48,6 +52,7 @@
       <span class="dc-title">Одна песня на всех</span>
       <span class="dc-sub">Угадайте за 6 попыток: отрывок растёт 1 → 2 → 4 → 7 → 11 → 16 с</span>
     </button>
+    <button class="btn ghost block arch-open" id="arch-open">Архив: сыграть прошлые дни</button>
 
     <h2 class="section">Классика: 10 раундов, 4 варианта</h2>
     <div class="cats" id="cats"></div>
@@ -61,7 +66,19 @@
       <div class="hint">Только англоязычные исполнители, в игре будут их песни.</div>
     </div>
     <div class="err" id="home-err"></div>
+    <button class="btn ghost block install" id="install-btn" hidden>Установить на главный экран</button>
     <div class="footer">Отрывки песен: iTunes Search API (Apple)</div>
+  </section>
+
+  <!-- Архив песен дня -->
+  <section class="screen" id="scr-archive">
+    <div class="hud">
+      <button class="chip back" id="arch-back">← Меню</button>
+      <div class="chip" id="arch-sum"></div>
+    </div>
+    <h2 class="arch-title">Архив песен дня</h2>
+    <p class="arch-note">Статистика архива отдельная: на серию и общую статистику он не влияет.</p>
+    <ul class="arch-list" id="arch-list"></ul>
   </section>
 
   <!-- Песня дня -->
@@ -110,8 +127,9 @@
         </div>
         <div class="d-copied" id="d-copied" aria-live="polite"></div>
       </div>
-      <div class="d-next">Следующая песня через <b id="d-countdown">--:--:--</b></div>
-      <h2 class="section">Статистика</h2>
+      <div class="d-next" id="d-next">Следующая песня через <b id="d-countdown">--:--:--</b></div>
+      <button class="btn ghost block arch-open" id="d-archive">Прошлые песни дня</button>
+      <h2 class="section" id="d-stats-title">Статистика</h2>
       <div class="stats" id="d-stats"></div>
       <div class="d-dist" id="d-dist"></div>
     </div>
@@ -179,6 +197,8 @@
       </div>
       <div class="btns">
         <button class="btn block" id="res-again">Сыграть ещё</button>
+        <button class="btn ghost block" id="res-share">Поделиться результатом</button>
+        <div class="d-copied" id="res-copied" aria-live="polite"></div>
         <button class="btn ghost block" id="res-menu">Другая категория</button>
       </div>
       <div class="summary" id="res-summary"></div>
@@ -195,6 +215,14 @@
   <p>10 раундов, в каждом 4 варианта и 10 секунд. Чем быстрее верный ответ, тем больше очков. Несколько верных подряд дают бонус.</p>
   <p class="keys">На компьютере отвечайте клавишами <span style="white-space:nowrap">1–4</span>, дальше — Enter.</p>
   <button class="btn block" id="help-ok">Понятно</button>
+</dialog>
+
+<!-- Установка на iPhone и iPad -->
+<dialog class="help" id="ios-install" aria-labelledby="ios-install-title">
+  <h2 id="ios-install-title">Игра на главном экране</h2>
+  <p>Откройте меню «Поделиться» в браузере и выберите «На экран „Домой“».</p>
+  <p class="note">Рекорды и статистика в установленной игре начнутся с нуля: iPhone хранит их отдельно от браузера.</p>
+  <button class="btn block" id="ios-install-ok">Понятно</button>
 </dialog>
 
 <audio id="player" preload="auto" playsinline></audio>

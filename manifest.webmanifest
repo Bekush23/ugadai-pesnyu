@@ -1,0 +1,17 @@
+{
+  "name": "Угадай песню",
+  "short_name": "Угадай песню",
+  "description": "Угадывайте хиты по короткому отрывку. Каждый день — новая песня, одна на всех.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0614",
+  "theme_color": "#0b0614",
+  "categories": ["games", "music"],
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

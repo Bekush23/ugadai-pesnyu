@@ -235,7 +235,7 @@
   .d-copied{text-align:center;color:var(--good);font-weight:700;font-size:14px;min-height:20px;margin-top:8px}
   .d-next{text-align:center;color:var(--muted);margin:16px 0 18px}
   .d-next b{color:var(--text);font-variant-numeric:tabular-nums;font-size:18px}
-  .d-end .stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 14px}
+  .d-end .stats{grid-template-columns:repeat(auto-fit,minmax(60px,1fr));margin:0 0 14px}
   .d-dist{display:grid;gap:6px}
   .d-dist .r{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:center;font-size:13px}
   .d-dist .b{min-width:28px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.12);text-align:right;font-weight:800}
@@ -299,3 +299,23 @@
     body.playing .eq span:nth-child(odd){height:65%}
     body.playing .eq span:nth-child(3n){height:85%}
   }
+
+  /* ===== Архив и установка ===== */
+  .arch-open{margin:-10px 0 22px}
+  .d-end .arch-open{margin:16px 0 20px}
+  .install{margin-top:16px}
+  .btn[hidden]{display:none}
+  .arch-title{margin:4px 0 4px;font-size:26px;font-weight:900}
+  .arch-note{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.4}
+  .arch-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .arch-day{width:100%;min-height:52px;display:flex;align-items:center;gap:12px;padding:10px 16px;border:0;border-radius:14px;cursor:pointer;
+    font:inherit;text-align:left;color:var(--text);background:linear-gradient(160deg,var(--card2),var(--card));box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+  .arch-day:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+  .arch-day .no{flex:none;min-width:38px;font-weight:900;color:var(--muted);font-variant-numeric:tabular-nums}
+  .arch-day .dt{flex:1;font-weight:700}
+  .arch-day .st{font-size:14px;font-weight:800;color:var(--yellow)}
+  .arch-day.won .st{color:var(--good)}
+  .arch-day.lost .st{color:var(--bad)}
+  .arch-empty{color:var(--muted);text-align:center;padding:30px 0}
+  .help .note{margin:12px 0 20px;font-size:14px;color:var(--muted)}
+  .final .d-copied{min-height:0;margin-top:0}
