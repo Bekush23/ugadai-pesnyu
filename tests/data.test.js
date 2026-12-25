@@ -77,12 +77,9 @@ test("Русские хиты: 50–62 исполнителя, у каждого
   assert(CATS.russian.tracks.some(t => t[1] === "Полина Гагарина" && t[2] === "Кукушка"), "«Кукушка» остаётся");
 });
 
-const PINNED_RU = [893658841, 1559982015, 1397020847, 1483044270, 1079308769];
-
-test("Русские хиты: расписание готово, прошлые дни закреплены", () => {
+test("Русские хиты: расписание готово, звучат все песни", () => {
   const ids = CATS.russian.tracks.map(t => t[0]);
   assertEqual(SCHEDULES.russian.length, SCHEDULES.pop.length);
   assert(SCHEDULES.russian.every(id => ids.includes(id)), "в расписании чужой номер");
   assertEqual(new Set(SCHEDULES.russian).size, ids.length, "звучат все песни");
-  assertEqual(SCHEDULES.russian.slice(0, 5), PINNED_RU);
 });

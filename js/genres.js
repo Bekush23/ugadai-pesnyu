@@ -17,7 +17,8 @@ export const GENRES = [
   genre("hiphop", "Хип-хоп"),
   genre("y2000", "2000-е"),
   genre("y2010", "2010-е"),
-  genre("legends", "Легенды")
+  genre("legends", "Легенды"),
+  genre("russian", "Русские")
 ];
 export const genreById = id => GENRES.find(g => g.id === id);
 
