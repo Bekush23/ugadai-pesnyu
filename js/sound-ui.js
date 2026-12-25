@@ -1,36 +1,35 @@
 /* Кнопка звука, ползунок громкости и окно «Как играть» */
 import * as audio from "./audio.js";
 import { loadSettings, saveSettings, loadRecords, loadDaily } from "./storage.js";
+import { isSilent, toggleSound, slideVolume } from "./sound-state.js";
 import { $ } from "./ui.js";
 
-const settings = loadSettings();
+let settings = loadSettings();
+let adjustable = true; // уточняется в initSound
 
 function apply() {
   audio.setVolume(settings.volume);
   audio.setMuted(settings.muted);
-  const silent = settings.muted || settings.volume === 0;
+  const silent = isSilent(settings, adjustable);
   $("snd-btn").textContent = silent ? "🔇" : "🔊";
   $("snd-btn").setAttribute("aria-label", silent ? "Включить звук" : "Выключить звук");
   $("snd-vol").value = settings.muted ? 0 : Math.round(settings.volume * 100);
 }
 
-export function initSound() {
-  // На iPhone и iPad громкость меняется только кнопками устройства — ползунок там не нужен
-  $("snd-vol").hidden = !audio.canSetVolume();
+function change(next) {
+  settings = next;
   apply();
-  $("snd-btn").onclick = () => {
-    const silent = settings.muted || settings.volume === 0;
-    settings.muted = !silent;
-    if (silent && settings.volume === 0) settings.volume = 0.5; // иначе «включённый» звук остался бы нулевым
-    apply();
-    saveSettings(settings);
-  };
-  $("snd-vol").addEventListener("input", e => {
-    settings.volume = e.target.value / 100;
-    settings.muted = false;
-    apply();
-    saveSettings(settings);
-  });
+  saveSettings(settings);
+}
+
+export async function initSound() {
+  apply();
+  $("snd-btn").onclick = () => change(toggleSound(settings, adjustable));
+  $("snd-vol").addEventListener("input", e => change(slideVolume(settings, e.target.value / 100)));
+  // Ползунок скрыт, пока не убедимся, что он будет работать (на iPhone и iPad — не будет)
+  adjustable = await audio.canSetVolume();
+  $("snd-vol").hidden = !adjustable;
+  apply();
 }
 
 export function initHelp() {

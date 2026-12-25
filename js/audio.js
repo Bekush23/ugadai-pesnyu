@@ -14,10 +14,12 @@ export function setVolume(v) {
   if (!fading) player.volume = v;
 }
 export const setMuted = on => { player.muted = on; };
-/* iPhone и iPad не дают сайту менять громкость: значение остаётся равным 1 */
-export function canSetVolume() {
+/* Может ли сайт менять громкость. На iPhone и iPad — нет, но Safari признаётся не сразу:
+   сначала показывает новое значение и лишь через мгновение возвращает 1. Поэтому ждём. */
+export async function canSetVolume() {
   const probe = new Audio();
   probe.volume = 0.5;
+  await new Promise(r => setTimeout(r, 100));
   return probe.volume === 0.5;
 }
 export const position = () => player.currentTime;

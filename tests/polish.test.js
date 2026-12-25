@@ -2,6 +2,7 @@
 import { test, assert, assertEqual } from "./harness.js";
 import { bandLevels, bandHz } from "../js/spectrum.js";
 import { normalizeSettings } from "../js/storage.js";
+import { isSilent, toggleSound, slideVolume } from "../js/sound-state.js";
 import { appleMusicUrl } from "../js/tracks.js";
 
 const RATE = 44_100, BARS = 22;
@@ -43,4 +44,24 @@ test("Ссылка «Listen on Apple Music» всегда ведёт на music.
   assertEqual(appleMusicUrl({ id: 1, url: "https://itunes.apple.com/us/album/hello/15?i=16" }), "https://music.apple.com/us/album/hello/15?i=16");
   assertEqual(appleMusicUrl({ id: 42, url: "" }), "https://music.apple.com/us/song/42");
   assertEqual(appleMusicUrl({ id: 42, url: "https://music.apple.com.evil.test/x" }), "https://music.apple.com/us/song/42");
+});
+
+test("Звук: кнопка выключает и включает, громкость сохраняется", () => {
+  const s = normalizeSettings({ volume: 0.4 });
+  const off = toggleSound(s, true);
+  assert(off.muted && isSilent(off, true));
+  assertEqual(toggleSound(off, true), s);
+});
+
+test("Звук: ползунок в нуле — тишина, кнопка возвращает слышимый звук", () => {
+  const zero = slideVolume(normalizeSettings({ muted: true }), 0);
+  assert(isSilent(zero, true));
+  const on = toggleSound(zero, true);
+  assert(!isSilent(on, true) && on.volume > 0);
+});
+
+test("Звук на iPhone: сохранённая громкость 0 не путает кнопку", () => {
+  const s = normalizeSettings({ volume: 0 }); // осталось от нерабочего ползунка
+  assert(!isSilent(s, false), "музыка играет — значок не перечёркнут");
+  assert(toggleSound(s, false).muted, "первое же нажатие выключает звук");
 });
