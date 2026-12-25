@@ -8,6 +8,8 @@ import {
   emptyStats, updateStats, visibleStreak, winRate
 } from "./daily.js";
 import { loadDaily, saveDaily } from "./storage.js";
+import { appleMusicUrl } from "./tracks.js";
+import { scrollBehavior } from "./motion.js";
 import { $, show, showLoading, loadingNote, homeError } from "./ui.js";
 
 const TOTAL = STAGES[STAGES.length - 1]; // 16 с — вся шкала
@@ -143,7 +145,7 @@ function renderEnd() {
   v.className = "verdict " + (state.won ? "good" : "bad");
   $("d-song").textContent = track.title;
   $("d-art").textContent = track.artist;
-  $("d-link").href = track.url;
+  $("d-link").href = appleMusicUrl(track);
   $("d-copied").textContent = "";
 
   const box = $("d-stats");
@@ -223,7 +225,7 @@ function guess(text) {
   $("d-input").value = "";
   closeList();
   render();
-  if (D.state.done) $("d-end").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (D.state.done) $("d-end").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
 }
 
 /* ---- Поделиться ---- */

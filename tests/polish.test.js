@@ -1,0 +1,46 @@
+/* Тесты визуализатора, настроек и ссылок на Apple Music */
+import { test, assert, assertEqual } from "./harness.js";
+import { bandLevels, bandHz } from "../js/spectrum.js";
+import { normalizeSettings } from "../js/storage.js";
+import { appleMusicUrl } from "../js/tracks.js";
+
+const RATE = 44_100, BARS = 22;
+const tone = (hz, amp = 0.5) => Float32Array.from({ length: RATE }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / RATE));
+
+test("Спектр: чистый тон поднимает столбик своей частоты", () => {
+  for (const hz of [300, 1000, 5000]) {
+    const levels = bandLevels(tone(hz), RATE, 0.5, BARS);
+    const top = levels.indexOf(Math.max(...levels));
+    assert(hz >= bandHz(top, BARS) * 0.95 && hz <= bandHz(top + 1, BARS) * 1.05, `${hz} Гц попал в столбик ${top}`);
+  }
+});
+
+test("Спектр: тишина — ноль, громче — выше, значения от 0 до 1", () => {
+  assertEqual(bandLevels(new Float32Array(RATE), RATE, 0.5, BARS), new Array(BARS).fill(0));
+  const quiet = Math.max(...bandLevels(tone(1000, 0.01), RATE, 0.5, BARS));
+  const loud = Math.max(...bandLevels(tone(1000, 0.1), RATE, 0.5, BARS));
+  assert(quiet > 0 && quiet < loud && loud <= 1, `${quiet} < ${loud}`);
+});
+
+test("Спектр: начало и конец записи не ломают расчёт", () => {
+  for (const sec of [0, 1, 5]) {
+    const l = bandLevels(tone(1000), RATE, sec, BARS);
+    assert(l.length === BARS && l.every(v => v >= 0 && v <= 1), "секунда " + sec);
+  }
+});
+
+test("Настройки: испорченные значения заменяются на обычные", () => {
+  const def = { volume: 1, muted: false, seenHelp: false };
+  assertEqual(normalizeSettings(null), def);
+  assertEqual(normalizeSettings({ volume: 7, muted: "да" }), def);
+  assertEqual(normalizeSettings({ volume: "0.5" }), def);
+  assertEqual(normalizeSettings({ volume: 0, muted: true, seenHelp: true }), { volume: 0, muted: true, seenHelp: true });
+});
+
+test("Ссылка «Listen on Apple Music» всегда ведёт на music.apple.com", () => {
+  const ok = "https://music.apple.com/us/album/hello/1544494115?i=1544494392&uo=4";
+  assertEqual(appleMusicUrl({ id: 1, url: ok }), ok);
+  assertEqual(appleMusicUrl({ id: 1, url: "https://itunes.apple.com/us/album/hello/15?i=16" }), "https://music.apple.com/us/album/hello/15?i=16");
+  assertEqual(appleMusicUrl({ id: 42, url: "" }), "https://music.apple.com/us/song/42");
+  assertEqual(appleMusicUrl({ id: 42, url: "https://music.apple.com.evil.test/x" }), "https://music.apple.com/us/song/42");
+});

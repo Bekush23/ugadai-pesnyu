@@ -49,3 +49,22 @@ export function loadDaily() {
 export function saveDaily(data) {
   try { localStorage.setItem(DAILY_KEY, JSON.stringify(data)); } catch {}
 }
+
+/* ---- Настройки: { volume: 0…1, muted, seenHelp } ---- */
+const SETTINGS_KEY = "ugadai-pesnyu-settings-v1";
+
+/* Приводим сохранённое к правильному виду: данные могли испортиться */
+export function normalizeSettings(raw) {
+  const v = raw?.volume;
+  return {
+    volume: typeof v === "number" && v >= 0 && v <= 1 ? v : 1,
+    muted: raw?.muted === true,
+    seenHelp: raw?.seenHelp === true
+  };
+}
+export function loadSettings() {
+  try { return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY))); } catch { return normalizeSettings(null); }
+}
+export function saveSettings(s) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+}

@@ -6,6 +6,8 @@ import { ItunesError } from "./itunes.js";
 import { loadRecords, saveRecords } from "./storage.js";
 import * as audio from "./audio.js";
 import * as ui from "./ui.js";
+import { loadVisual, startVisual, stopVisual } from "./visualizer.js";
+import { initSound, initHelp } from "./sound-ui.js";
 import { openDaily, renderDailyCard } from "./daily-ui.js";
 import {
   createGame, startRound, submitAnswer, replaceCurrent, nextRound,
@@ -116,6 +118,7 @@ async function playRound() {
   }
   if (token !== round.token) return;
 
+  loadVisual(track.preview); // не ждём: пока спектр не готов, работает CSS-анимация
   audio.preload(game.answers[game.round + 1]?.preview);
 
   try {
@@ -123,8 +126,9 @@ async function playRound() {
     beginClip(token);
   } catch {
     // Браузер заблокировал автозапуск — просим нажать
+    if (token !== round.token) return;
     ui.askTapToPlay(async () => {
-      try { await audio.play(); beginClip(token); } catch { handleBroken(); }
+      try { await audio.play(); beginClip(token); } catch { if (token === round.token) handleBroken(); }
     });
   }
 }
@@ -143,6 +147,7 @@ function beginClip(token) {
   // Если звук уже идёт — часы стартуют сейчас, иначе их запустит событие "playing"
   round.since = audio.isPlaying() ? performance.now() : null;
   ui.setPlaying(true);
+  startVisual([...$("eq").children], audio.position);
   ui.setStageMsg(round.since == null ? "Подгружаем звук…" : "Что это за песня?");
   ui.enableOptions();
   const tick = now => {
@@ -163,6 +168,7 @@ function answer(choice) {
   cancelAnimationFrame(round.raf);
   audio.fadeOut(); // музыка плавно затихает
   ui.setPlaying(false);
+  stopVisual();
   const result = submitAnswer(game, choice, sec);
   if (result.ok) ui.bumpStreak();
   ui.setTimer(CLIP_SEC - sec);
@@ -182,6 +188,7 @@ function stopRound() {
   cancelAnimationFrame(round.raf);
   audio.stop();
   ui.setPlaying(false);
+  stopVisual();
 }
 
 /* ---- Итоги ---- */
@@ -212,10 +219,13 @@ $("artist-go").onclick = goArtist;
 $("artist-input").addEventListener("keydown", e => { if (e.key === "Enter") goArtist(); });
 
 document.addEventListener("keydown", e => {
-  if (!ui.isGameScreen() || e.target.tagName === "INPUT") return;
+  if (!ui.isGameScreen() || $("help").open || e.target.type === "text") return;
   if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
-  else if ((e.key === "Enter" || e.key === " ") && ui.isRevealShown()) { e.preventDefault(); goNext(); }
+  // Если фокус на кнопке или ссылке, Enter и пробел нажимают именно её
+  else if ((e.key === "Enter" || e.key === " ") && ui.isRevealShown() && !e.target.closest?.("a, button:enabled")) { e.preventDefault(); goNext(); }
 });
 
 ui.buildEqualizer();
+initSound();
+initHelp();
 goHome();

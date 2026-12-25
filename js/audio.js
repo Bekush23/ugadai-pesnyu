@@ -5,6 +5,22 @@ const player = document.getElementById("player");
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 const preloaded = new Map();
 let fadeRaf = 0;
+let fading = false;
+let userVolume = 1; // громкость, выбранная игроком: к ней возвращаемся после затухания
+
+/* ---- Громкость ---- */
+export function setVolume(v) {
+  userVolume = v;
+  if (!fading) player.volume = v;
+}
+export const setMuted = on => { player.muted = on; };
+/* iPhone и iPad не дают сайту менять громкость: значение остаётся равным 1 */
+export function canSetVolume() {
+  const probe = new Audio();
+  probe.volume = 0.5;
+  return probe.volume === 0.5;
+}
+export const position = () => player.currentTime;
 
 /* ---- Состояние воспроизведения: реально ли сейчас звучит музыка ----
    "playing" — звук пошёл (в том числе после подвисания),
@@ -104,7 +120,8 @@ export const duration = () => (isFinite(player.duration) && player.duration > 0 
 
 function cancelFade() {
   cancelAnimationFrame(fadeRaf);
-  player.volume = 1;
+  fading = false;
+  player.volume = userVolume;
 }
 
 /* Плавно затихаем и останавливаемся. На iPhone громкость менять нельзя
@@ -112,12 +129,13 @@ function cancelFade() {
 export function fadeOut(ms = 700) {
   cancelAnimationFrame(fadeRaf);
   if (player.paused) return;
+  fading = true;
   const v0 = player.volume, t0 = performance.now();
   const step = now => {
     const k = Math.min(1, (now - t0) / ms);
     player.volume = v0 * (1 - k);
     if (k < 1) fadeRaf = requestAnimationFrame(step);
-    else { player.pause(); player.volume = 1; }
+    else { player.pause(); cancelFade(); }
   };
   fadeRaf = requestAnimationFrame(step);
 }

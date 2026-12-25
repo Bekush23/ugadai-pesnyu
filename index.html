@@ -26,6 +26,14 @@
 </head>
 <body>
 <div class="app">
+  <div class="topbar">
+    <button class="tb-btn" id="help-btn" aria-haspopup="dialog">Как играть</button>
+    <div class="snd">
+      <button class="tb-btn" id="snd-btn" aria-label="Выключить звук">🔊</button>
+      <input type="range" id="snd-vol" min="0" max="100" step="5" value="100" aria-label="Громкость">
+    </div>
+  </div>
+  <div class="sr-only" id="live" role="status" aria-live="polite"></div>
 
   <!-- Главный экран -->
   <section class="screen active" id="scr-home">
@@ -97,7 +105,7 @@
           </div>
         </div>
         <div class="acts">
-          <a class="btn ghost" id="d-link" target="_blank" rel="noopener">Открыть в iTunes</a>
+          <a class="am-badge" id="d-link" target="_blank" rel="noopener"><img src="assets/apple-music-badge.svg" alt="Listen on Apple Music" width="140" height="41"></a>
           <button class="btn" id="d-share">Поделиться</button>
         </div>
         <div class="d-copied" id="d-copied" aria-live="polite"></div>
@@ -127,12 +135,12 @@
     </div>
     <div class="cat-label" id="hud-cat"></div>
 
-    <div class="stage">
-      <div class="eq" id="eq"></div>
+    <div class="stage" id="stage">
+      <div class="eq" id="eq" aria-hidden="true"></div>
+      <button class="d-play tap-play" id="tap-play" aria-label="Слушать отрывок">▶</button>
       <div class="stage-msg" id="stage-msg">Слушайте…</div>
       <div class="timer" id="timer"><i id="timer-bar"></i></div>
       <div class="time-num" id="time-num">10.0</div>
-      <button class="btn tap-play" id="tap-play">▶ Нажмите, чтобы слушать</button>
     </div>
 
     <div class="options" id="options"></div>
@@ -148,7 +156,7 @@
         </div>
       </div>
       <div class="acts">
-        <a class="btn ghost" id="rv-link" target="_blank" rel="noopener">Открыть в iTunes</a>
+        <a class="am-badge" id="rv-link" target="_blank" rel="noopener"><img src="assets/apple-music-badge.svg" alt="Listen on Apple Music" width="140" height="41"></a>
         <button class="btn" id="rv-next">Дальше →</button>
       </div>
     </div>
@@ -177,6 +185,17 @@
     </div>
   </section>
 </div>
+
+<!-- Как играть: открывается само при первом заходе -->
+<dialog class="help" id="help" aria-labelledby="help-title">
+  <h2 id="help-title">Как играть</h2>
+  <h3>Песня дня</h3>
+  <p>Одна песня на всех, новая каждый день. Сначала звучит 1 секунда. После ошибки или пропуска отрывок становится длиннее. Всего 6 попыток.</p>
+  <h3>Классика и игра по артисту</h3>
+  <p>10 раундов, в каждом 4 варианта и 10 секунд. Чем быстрее верный ответ, тем больше очков. Несколько верных подряд дают бонус.</p>
+  <p class="keys">На компьютере отвечайте клавишами <span style="white-space:nowrap">1–4</span>, дальше — Enter.</p>
+  <button class="btn block" id="help-ok">Понятно</button>
+</dialog>
 
 <audio id="player" preload="auto" playsinline></audio>
 <script type="module" src="js/main.js"></script>

@@ -1,6 +1,8 @@
 /* Отрисовка экранов. Только DOM: никакой логики игры и запросов.
    Данные из iTunes всегда вставляем через textContent, не через innerHTML. */
 import { CLIP_SEC } from "./config.js";
+import { appleMusicUrl } from "./tracks.js";
+import { reducedMotion, scrollBehavior } from "./motion.js";
 
 export const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString("ru-RU");
@@ -55,6 +57,8 @@ export function buildEqualizer(bars = 22) {
 
 export const setPlaying = on => document.body.classList.toggle("playing", on);
 export const setStageMsg = text => { $("stage-msg").textContent = text; };
+/* Сообщение для программ чтения с экрана (на экране его не видно) */
+export const announce = text => { $("live").textContent = text; };
 export const setCategoryLabel = text => { $("hud-cat").textContent = text; };
 
 export function renderHud(game) {
@@ -80,7 +84,8 @@ export function setTimer(secLeft) {
 /* Новый раунд: прячем карточку ответа, рисуем варианты (пока неактивные) */
 export function renderRound(options, showArtist, onChoose) {
   $("reveal").classList.remove("show");
-  $("tap-play").classList.remove("show");
+  hideTapToPlay();
+  announce("");
   setPlaying(false);
   setTimer(CLIP_SEC);
   setStageMsg("Загружаем отрывок…");
@@ -108,13 +113,14 @@ export function enableOptions() {
   document.querySelectorAll(".opt").forEach(b => { b.disabled = false; });
 }
 
-/* Кнопка «нажмите, чтобы слушать», если браузер не дал запустить звук */
+/* Браузер (чаще всего на iPhone) не дал запустить звук сам: показываем большую кнопку ▶
+   на месте эквалайзера. Время не идёт, пока игрок не нажмёт. */
 export function askTapToPlay(onTap) {
-  setStageMsg("Браузер просит разрешения на звук");
-  const tp = $("tap-play");
-  tp.classList.add("show");
-  tp.onclick = () => { tp.classList.remove("show"); onTap(); };
+  setStageMsg("Готовы? Нажмите ▶, и время пойдёт");
+  $("stage").classList.add("ready");
+  $("tap-play").onclick = () => { hideTapToPlay(); onTap(); };
 }
+export const hideTapToPlay = () => $("stage").classList.remove("ready");
 
 /* Подсветка вариантов и карточка с правильным ответом */
 export function renderReveal(result, isLast) {
@@ -137,10 +143,11 @@ export function renderReveal(result, isLast) {
     : "+0 очков";
   $("rv-song").textContent = track.title;
   $("rv-art").textContent = track.artist;
-  $("rv-link").href = track.url;
+  $("rv-link").href = appleMusicUrl(track);
   $("rv-next").textContent = isLast ? "Итоги →" : "Дальше →";
   $("reveal").classList.add("show");
-  setTimeout(() => $("reveal").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
+  announce(`${v.textContent}${ok ? ` +${pts} очков.` : ""} Это ${track.title}, ${track.artist}.`.replace(/^(Не успели|Неправильно)/, "$1."));
+  setTimeout(() => $("reveal").scrollIntoView({ behavior: scrollBehavior(), block: "nearest" }), 50);
 }
 
 export const isRevealShown = () => $("reveal").classList.contains("show");
@@ -158,6 +165,8 @@ export function renderResult({ game, label, isNew, prevBest, avg }) {
   $("res-streak").textContent = game.bestStreak;
   $("res-avg").textContent = avg == null ? "—" : avg.toFixed(1) + " с";
 
+  announce(`Игра окончена. ${isNew ? "Новый рекорд! " : ""}Очков: ${game.score}. Угадано ${game.correct} из ${game.total}.`);
+
   const sum = $("res-summary");
   sum.innerHTML = "";
   game.history.forEach(h => {
@@ -174,6 +183,7 @@ export function renderResult({ game, label, isNew, prevBest, avg }) {
 }
 
 export function confetti() {
+  if (reducedMotion()) return;
   const box = document.createElement("div");
   box.className = "confetti";
   const colors = ["#ff2e93", "#8a3dff", "#19e3ff", "#ffd23f", "#2bf28a"];

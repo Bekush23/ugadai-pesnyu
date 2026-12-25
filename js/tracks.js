@@ -102,6 +102,13 @@ export function toTrack(r, cat) {
   };
 }
 
+/* Адрес песни на music.apple.com. Старые ссылки itunes.apple.com переводим туда же,
+   а если ссылки нет — собираем по номеру трека */
+export function appleMusicUrl(track) {
+  const m = /^https:\/\/(?:geo\.)?(?:music|itunes)\.apple\.com(\/.+)$/.exec(track.url || "");
+  return "https://music.apple.com" + (m ? m[1] : "/us/song/" + track.id);
+}
+
 /* Убираем дубли, сохраняя порядок (iTunes отдаёт популярное раньше) */
 export function dedupe(tracks, seen = new Set()) {
   const out = [];
