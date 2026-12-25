@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0614">
 <title>Угадай песню</title>
-<meta name="description" content="Музыкальная игра: угадывайте хиты по короткому отрывку. Каждый день — новая песня, одна на всех.">
+<meta name="description" content="Музыкальная игра: угадывайте хиты по короткому отрывку. Каждый день — новые песни в семи жанрах, одни на всех.">
 <!-- Карточка ссылки в Telegram и соцсетях. __SITE_URL__ заменяется на адрес сайта при публикации (tools/build-site.sh) -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:site_name" content="Угадай песню">
 <meta property="og:title" content="Угадай песню">
-<meta property="og:description" content="Узнаете хит по первой секунде? Каждый день — новая песня, одна на всех.">
+<meta property="og:description" content="Узнаете хит по 0,1 секунды? Каждый день — новые песни в семи жанрах, одни на всех.">
 <meta property="og:url" content="__SITE_URL__/">
 <meta property="og:image" content="__SITE_URL__/assets/og-image.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Угадай песню: отрывок растёт от 1 до 16 секунд">
+<meta property="og:image:alt" content="Угадай песню: отрывок растёт от 0,1 до 15 секунд">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -201,11 +201,19 @@
 
 <!-- Как играть: открывается само при первом заходе -->
 <dialog class="help" id="help" aria-labelledby="help-title">
-  <h2 id="help-title">Как играть</h2>
+  <h2 id="help-title" tabindex="-1" autofocus>Как играть</h2>
   <h3>Песни дня</h3>
-  <p>Каждый день — по песне в семи жанрах, у всех игроков одинаковые. Сначала звучит 0,1&nbsp;секунды, после ошибки или пропуска отрывок длиннее. Попыток пять. Жёлтая строка: исполнитель верный, песня другая.</p>
+  <p>По песне в семи жанрах, у всех одинаковые. Пять попыток: отрывок растёт от 0,1 до 15&nbsp;секунд. Начните вводить название или исполнителя и выберите песню из списка.</p>
+  <ul class="help-rows">
+    <li><b class="good">✔</b> угадали</li>
+    <li><b class="near">◐</b> исполнитель верный, песня другая</li>
+    <li><b class="bad">✘</b> мимо</li>
+    <li><b>⏭</b> пропуск</li>
+  </ul>
+  <h3>Прошлые дни и «Без лимита»</h3>
+  <p>Пропущенные дни ждут внизу экрана. «Без лимита» — случайные песни подряд. На серию это не влияет.</p>
   <h3>Классика и игра по артисту</h3>
-  <p>10 раундов, в каждом 4 варианта и 10&nbsp;секунд. Чем быстрее верный ответ, тем больше очков. Несколько верных подряд дают бонус.</p>
+  <p>10 раундов, 4 варианта и 10&nbsp;секунд на ответ. Чем быстрее, тем больше очков, за серию верных — бонус.</p>
   <p class="keys">На компьютере отвечайте клавишами <span style="white-space:nowrap">1–4</span>, дальше — Enter.</p>
   <button class="btn block" id="help-ok">Понятно</button>
 </dialog>
