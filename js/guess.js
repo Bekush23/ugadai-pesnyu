@@ -4,7 +4,7 @@
    type: "wrong" — не та песня и не тот исполнитель, "artist" — исполнитель верный, песня нет,
    "correct" — угадано, "skip" — пропуск (song = null). */
 import { GUESS_STEPS } from "./config.js";
-import { sharesArtist, normalizeTitle } from "./tracks.js";
+import { sharesArtist, sameTitle } from "./tracks.js";
 
 export const newGuessState = (day = null) => ({ day, guesses: [], done: false, won: false });
 
@@ -15,7 +15,7 @@ export const isLastTry = (state, steps = GUESS_STEPS) => state.guesses.length ==
 /* Одна и та же песня: совпал номер или название вместе с исполнителем
    (одна песня бывает в списках под разными номерами) */
 export const sameSong = (a, b) =>
-  (a.id != null && a.id === b.id) || (normalizeTitle(a.title) === normalizeTitle(b.title) && sharesArtist(a, b));
+  (a.id != null && a.id === b.id) || (sameTitle(a.title, b.title) && sharesArtist(a, b));
 
 /* Совместный трек — песня каждого участника: угадан любой из них — исполнитель верный */
 export function judge(song, answer) {

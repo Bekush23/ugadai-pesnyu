@@ -1,19 +1,22 @@
 /* Поиск песни в списке подсказок. Только данные.
    Свободный текст не отправляется, поэтому опечатки прощаем здесь: по «bohemain» находим
-   Bohemian Rhapsody. */
+   Bohemian Rhapsody. Песня находится в обоих написаниях: и по «gruppa krovi», и по «группа крови». */
 import { norm, normalizeArtist, normalizeTitle } from "./tracks.js";
+import { hasCyrillic, soundOf, repeatChecker } from "./translit.js";
 
 /* Слова с дефисом и точками ещё и слитно: a-ha находится по «aha», T.V. — по «tv» */
 const joined = text => text.split(/\s+/).filter(w => /[\p{L}\d][-.][\p{L}\d]/u.test(w)).map(w => " " + norm(w.replace(/[-.]/g, ""))).join("");
 
-/* Список песен без повторов → [{ artist, title, hay }] по алфавиту */
+/* Список песен без повторов → [{ artist, title, hay, cyr, lat }] по алфавиту.
+   hay — слова как есть, cyr и lat — звучание русских и латинских слов: с ним сравниваем слово
+   запроса из другого алфавита */
 export function songIndex(songs) {
-  const seen = new Set(), items = [];
+  const repeated = repeatChecker(), items = [];
   for (const { artist, title } of songs) {
-    const key = normalizeTitle(title) + "|" + normalizeArtist(artist);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    items.push({ artist, title, hay: norm(title + " " + artist) + joined(title + " " + artist) });
+    if (repeated(normalizeTitle(title) + "|" + normalizeArtist(artist))) continue;
+    const hay = norm(title + " " + artist) + joined(title + " " + artist), words = hay.split(" ").filter(Boolean);
+    const sounds = own => words.filter(w => hasCyrillic(w) === own).map(soundOf).filter(Boolean);
+    items.push({ artist, title, hay, cyr: sounds(true), lat: sounds(false) });
   }
   return items.sort((a, b) => a.title.localeCompare(b.title));
 }
@@ -62,10 +65,18 @@ function find(index, query, limit) {
   const words = norm(query).split(" ").filter(Boolean);
   if (!words.length) return [];
   const q = words.join(" ");
-  const rank = it => it.hay.startsWith(q) ? 0 : (" " + it.hay).includes(" " + q) ? 1 : (" " + it.hay).includes(" " + words[0]) ? 2 : 3;
-  let found = index.filter(it => words.every(w => it.hay.includes(w)));
+  const asked = words.map(w => ({ w, sound: soundOf(w), other: hasCyrillic(w) ? "lat" : "cyr" }));
+  // Слово есть как написано или его звучание совпадает с началом слова из другого алфавита
+  const heard = (it, a) => !!a.sound && it[a.other].some(s => s.startsWith(a.sound));
+  const rank = it => it.hay.startsWith(q) ? 0 : (" " + it.hay).includes(" " + q) ? 1
+    : (" " + it.hay).includes(" " + words[0]) || heard(it, asked[0]) ? 2 : 3;
+  let found = index.filter(it => asked.every(a => it.hay.includes(a.w) || heard(it, a)));
   if (!found.length) {
-    found = index.filter(it => { const hw = it.hay.split(" "); return words.every(w => hw.some(h => h.startsWith(w) || fuzzyStart(w, h))); });
+    found = index.filter(it => {
+      const hw = it.hay.split(" ");
+      return asked.every(a => hw.some(h => h.startsWith(a.w) || fuzzyStart(a.w, h))
+        || it[a.other].some(s => fuzzyStart(a.sound, s)));
+    });
   }
   return found.map(it => ({ it, r: rank(it) })).sort((a, b) => a.r - b.r).slice(0, limit).map(x => x.it);
 }

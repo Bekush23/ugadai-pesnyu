@@ -1,4 +1,5 @@
 /* Работа с названиями и треками. Только чистые функции: без DOM и сети — их легко тестировать. */
+import { hasCyrillic, toLatin, sameText, repeatChecker } from "./translit.js";
 
 export function shuffle(arr) {
   const a = arr.slice();
@@ -9,11 +10,14 @@ export function shuffle(arr) {
   return a;
 }
 
-/* Приводим строку к простому виду: маленькие латинские буквы, цифры и пробелы */
+/* Приводим строку к простому виду: маленькие латинские и русские буквы, цифры и пробелы.
+   ё = е, украинские и белорусские буквы — как ближайшие русские */
 export function norm(s) {
   return String(s || "").toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/&/g, " and ").replace(/\$/g, "s").replace(/!/g, "i").replace(/[^a-z0-9 ]+/g, " ")
+    .normalize("NFD").replace(/и\u0306/g, "й").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[ії]/g, "и").replace(/є/g, "е").replace(/ґ/g, "г")
+    .replace(/([а-я])!+/g, "$1 ")            // «Руки Вверх!» — просто знак, а в P!nk это буква
+    .replace(/&/g, " and ").replace(/\$/g, "s").replace(/!/g, "i").replace(/[^a-z0-9а-я ]+/g, " ")
     .replace(/\s+/g, " ").trim();
 }
 /* ---- Исполнители ---- */
@@ -32,7 +36,7 @@ export function normalizeArtist(name) {
 export function parseArtists(str) {
   const parts = String(str || "")
     .replace(/[()\[\]]/g, " ")
-    .split(/\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,]\s*/i);
+    .split(/\s+(?:feat\.?|ft\.?|featuring|with|x|х|vs\.?|при участии)\s+|\s*[&,]\s*/i);
   const out = [];
   for (const p of parts) {
     const n = normalizeArtist(p);
@@ -41,18 +45,22 @@ export function parseArtists(str) {
   return out;
 }
 
-/* Список исполнителей трека (с запоминанием, чтобы не разбирать строку каждый раз) */
+/* Исполнители трека как ключи: русские имена — латиницей, чтобы «Кино» и «Kino» были одним
+   ключом. С запоминанием, чтобы не разбирать строку каждый раз */
 const artistMemo = new WeakMap();
 export function artistsOf(track) {
   let a = artistMemo.get(track);
-  if (!a) { a = parseArtists(track.artist); artistMemo.set(track, a); }
+  if (!a) { a = parseArtists(track.artist).map(n => hasCyrillic(n) ? toLatin(n) : n); artistMemo.set(track, a); }
   return a;
 }
 
 /* Есть ли у двух треков общий исполнитель (любое пересечение списков) */
 export function sharesArtist(a, b) {
-  const bs = artistsOf(b);
-  return artistsOf(a).some(x => bs.includes(x));
+  const keys = artistsOf(b);
+  if (artistsOf(a).some(x => keys.includes(x))) return true;
+  if (hasCyrillic(norm(a.artist)) === hasCyrillic(norm(b.artist))) return false;
+  const names = parseArtists(b.artist); // «Цой» и Tsoi: пишут по-разному, сверяем по звучанию
+  return parseArtists(a.artist).some(x => names.some(y => sameText(x, y)));
 }
 
 export function hasWords(hay, needle) { return (" " + norm(hay) + " ").includes(" " + norm(needle) + " "); }
@@ -62,6 +70,7 @@ export function startsWithArtist(hay, needle) { return (norm(hay) + " ").startsW
 export function cleanTitle(t) {
   return String(t || "")
     .replace(/\s*[\(\[][^\)\]]*\b(remaster(ed)?|feat\.?|ft\.?|with|version|from|mono|stereo|single|soundtrack|original|motion picture|bonus|anniversary|edition|deluxe)\b[^\)\]]*[\)\]]/gi, "")
+    .replace(/\s*[\(\[][^\)\]]*(ремастер|версия|саундтрек|при участии|из (кино)?фильма|из к\/ф|из сериала)[^\)\]]*[\)\]]/gi, "")
     .replace(/\s+-\s+.*\b(remaster(ed)?|version|mono|stereo|single|from|soundtrack|original|motion picture)\b.*$/i, "")
     .replace(/\s{2,}/g, " ").trim();
 }
@@ -73,15 +82,18 @@ export function normalizeTitle(t) {
     .replace(/^the /, "").trim();
 }
 
+/* Одинаковые названия, в том числе в разных написаниях: «Группа крови» и Gruppa krovi */
+export const sameTitle = (a, b) => sameText(normalizeTitle(a), normalizeTitle(b));
+
 /* Ключ названия: по нему ищем дубли и проверяем ответ */
 export function titleKey(t) {
   return norm(cleanTitle(t).replace(/[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+-\s+.*$/, ""));
 }
 
 /* Фильтр мусорных версий: karaoke, live, remix и т.п. */
-const BAD_EXTRA = /remix|\bmix\b|\blive\b|acoustic|instrumental|karaoke|demo|\bcover\b|sped|slowed|\b8d\b|reprise|commentary|cappella|unplugged|session|rehearsal|stripped|orchestral|extended|\bclub\b|\bdub\b|\bedit\b|piano|lullaby|chopped|screwed|clean|rework|re-?recorded/i;
-const BAD_TITLE = /karaoke|tribute|in the style of|originally performed|made famous|^(intro|outro|interlude|skit)\b|\b(skit|interlude)\b/i;
-const BAD_COLL = /karaoke|tribute|originally performed|made famous|in the style of|\blive (at|from|in|on)\b|\(live\)|\[live\]|- live\b|\blive$|unplugged|lullab|workout|8-bit|piano|kidz bop|cover/i;
+const BAD_EXTRA = /remix|\bmix\b|\blive\b|acoustic|instrumental|karaoke|demo|\bcover\b|sped|slowed|\b8d\b|reprise|commentary|cappella|unplugged|session|rehearsal|stripped|orchestral|extended|\bclub\b|\bdub\b|\bedit\b|piano|lullaby|chopped|screwed|clean|rework|re-?recorded|ремикс|микс|концерт|жив(ая|ой|ое|ьем|ьём)|акустич|караоке|минус|инструментал|кавер|демо/i;
+const BAD_TITLE = /karaoke|tribute|in the style of|originally performed|made famous|^(intro|outro|interlude|skit)\b|\b(skit|interlude)\b|караоке|минусовка/i;
+const BAD_COLL = /karaoke|tribute|originally performed|made famous|in the style of|\blive (at|from|in|on)\b|\(live\)|\[live\]|- live\b|\blive$|unplugged|lullab|workout|8-bit|piano|kidz bop|cover|караоке|концерт|трибьют|кавер|в стиле/i;
 
 /* r — «сырой» результат iTunes API */
 export function isGood(r) {
@@ -118,14 +130,9 @@ export function appleMusicUrl(track) {
 }
 
 /* Убираем дубли, сохраняя порядок (iTunes отдаёт популярное раньше) */
-export function dedupe(tracks, seen = new Set()) {
-  const out = [];
-  for (const t of tracks) {
-    if (!t.key || seen.has(t.key)) continue;
-    seen.add(t.key);
-    out.push(t);
-  }
-  return out;
+export function dedupe(tracks) {
+  const repeated = repeatChecker();
+  return tracks.filter(t => t.key && !repeated(t.key));
 }
 
 /* Не больше n треков одного артиста, чтобы он не занял всю игру */

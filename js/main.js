@@ -84,7 +84,7 @@ async function startGame(mode) {
         ui.show("scr-home");
         ui.homeError(pool.length
           ? `У «${r.name}» нашлось слишком мало песен (${pool.length}). Попробуйте другого артиста.`
-          : `Не нашли артиста «${mode.query}». Проверьте написание (латиницей) или попробуйте другого.`);
+          : `Не нашли артиста «${mode.query}». Проверьте написание или попробуйте другого.`);
         return;
       }
     }
@@ -207,7 +207,6 @@ function goArtist() {
   const input = $("artist-input");
   const q = input.value.trim();
   if (!q) { ui.homeError("Введите имя артиста."); input.focus(); return; }
-  if (/[а-яё]/i.test(q)) { ui.homeError("Введите имя латиницей — в игре только англоязычные артисты (например, Imagine Dragons)."); return; }
   input.blur();
   startGame({ type: "artist", query: q });
 }

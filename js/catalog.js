@@ -1,6 +1,7 @@
 /* Подбор песен для игры: категории (по вшитым номерам) и поиск по артисту */
 import { CATS } from "./categories.js";
 import { GENRES, songOfDay } from "./genres.js";
+import { sameText } from "./translit.js";
 import { songIndex } from "./search.js";
 import { pickFree } from "./unlimited.js";
 import { PER_ARTIST, MIN_ARTIST_POOL } from "./config.js";
@@ -81,7 +82,8 @@ async function fetchArtistPool(query, onRetry) {
   const nq = norm(query);
   for (const r of res) {
     const n = norm(r.artistName);
-    const w = (n === nq ? 3 : 0) + (n.includes(nq) || nq.includes(n) ? 1 : 0);
+    if (!n) continue;
+    const w = sameText(n, nq) ? 4 : n.includes(nq) || nq.includes(n) ? 1 : 0;
     if (!w) continue;
     const c = counts.get(r.artistId) || { n: 0, name: r.artistName };
     c.n += w; counts.set(r.artistId, c);
