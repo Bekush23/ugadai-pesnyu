@@ -57,7 +57,7 @@ test("Подсказки: «Легенды» находятся, дефисы и
 });
 
 test("Подсказки: пусто для случайного текста, кириллицы и пустой строки", () => {
-  for (const q of ["", "   ", "zzzqqq", "привет"]) assertEqual(findSongs(allSongs(), q), [], JSON.stringify(q));
+  for (const q of ["", "   ", "zzzqqq", "щщпрст"]) assertEqual(findSongs(allSongs(), q), [], JSON.stringify(q));
   assert(findSongs(allSongs(), "a").length <= 8);
 });
 

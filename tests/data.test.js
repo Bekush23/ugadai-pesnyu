@@ -1,6 +1,7 @@
 /* Тесты данных категорий (js/categories.js) */
 import { test, assert, assertEqual } from "./harness.js";
 import { CATS } from "../js/categories.js";
+import { SCHEDULES } from "../js/schedules/index.js";
 import { ROUNDS } from "../js/config.js";
 import { parseArtists } from "../js/tracks.js";
 import { sameSong } from "../js/guess.js";
@@ -56,4 +57,32 @@ test("Легендарные песни: обязательные исполни
   }
   for (const [a, n] of byArtist) assert(n >= 2 && n <= 4, `${a}: ${n}`);
   assert(!CATS.movies, "«Саундтреки» заменены");
+});
+
+test("Русские хиты: 50–62 исполнителя, у каждого 2–4 песни, в других категориях их нет", () => {
+  const byArtist = new Map();
+  for (const [, artist, title] of CATS.russian.tracks) {
+    byArtist.set(artist, (byArtist.get(artist) || 0) + 1);
+    for (const [id, cat] of Object.entries(CATS)) {
+      if (id === "russian") continue;
+      assert(!cat.tracks.some(r => sameSong({ artist: r[1], title: r[2] }, { artist, title })), `есть и в «${cat.name}»: ${artist} — ${title}`);
+    }
+  }
+  for (const a of ["Кино", "Сплин", "Би-2", "Земфира", "Агата Кристи", "Наутилус Помпилиус", "ДДТ", "Мумий Тролль", "Руки Вверх!", "Звери",
+    "t.A.T.u.", "Валерий Меладзе", "Ирина Аллегрова", "Вирус!", "Блестящие", "Баста", "Макс Корж", "Монеточка", "Zivert", "JONY", "Тима Белорусских", "Клава Кока"]) {
+    assert(byArtist.has(a), "нет исполнителя " + a);
+  }
+  assert(byArtist.size >= 50 && byArtist.size <= 62, "исполнителей: " + byArtist.size);
+  for (const [a, n] of byArtist) assert(n >= 2 && n <= 4, `${a}: ${n}`);
+  assert(CATS.russian.tracks.some(t => t[1] === "Полина Гагарина" && t[2] === "Кукушка"), "«Кукушка» остаётся");
+});
+
+const PINNED_RU = [893658841, 1559982015, 1397020847, 1483044270, 1079308769];
+
+test("Русские хиты: расписание готово, прошлые дни закреплены", () => {
+  const ids = CATS.russian.tracks.map(t => t[0]);
+  assertEqual(SCHEDULES.russian.length, SCHEDULES.pop.length);
+  assert(SCHEDULES.russian.every(id => ids.includes(id)), "в расписании чужой номер");
+  assertEqual(new Set(SCHEDULES.russian).size, ids.length, "звучат все песни");
+  assertEqual(SCHEDULES.russian.slice(0, 5), PINNED_RU);
 });

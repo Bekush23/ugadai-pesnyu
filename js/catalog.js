@@ -6,14 +6,28 @@ import { songIndex } from "./search.js";
 import { pickFree } from "./unlimited.js";
 import { PER_ARTIST, MIN_ARTIST_POOL } from "./config.js";
 import { itunes } from "./itunes.js";
-import { storeOf, storeForQuery } from "./stores.js";
+import { storeOf, storeForQuery, DEFAULT_STORE } from "./stores.js";
 import { cacheGet, cacheSet } from "./storage.js";
 import { shuffle, norm, hasWords, isGood, toTrack, dedupe, capPerArtist } from "./tracks.js";
 
 const LOOKUP_CHUNK = 150; // столько номеров влезает в один запрос lookup
 
 /* Сырые ответы iTunes по списку номеров → Map(trackId → результат). opts: { country, onRetry } */
-async function lookupIds(ids, opts) {
+async function lookupIds(ids, opts = {}) {
+  const found = await lookupIn(ids, opts);
+  // Чего нет в магазине категории, спрашиваем в основном: например, Полины Гагариной в RU нет
+  const rest = ids.filter(id => !found.get(id)?.previewUrl);
+  if (rest.length && (opts.country || DEFAULT_STORE) !== DEFAULT_STORE) {
+    try {
+      for (const [id, r] of await lookupIn(rest, { ...opts, country: DEFAULT_STORE })) found.set(id, r);
+    } catch (e) {
+      if (!found.size) throw e; // остальные песни есть — играем без недостающих
+    }
+  }
+  return found;
+}
+
+async function lookupIn(ids, opts) {
   const found = new Map();
   for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
     const d = await itunes({ id: ids.slice(i, i + LOOKUP_CHUNK).join(","), entity: "song" }, "lookup", opts);
@@ -21,6 +35,10 @@ async function lookupIds(ids, opts) {
   }
   return found;
 }
+
+/* Трек категории или жанра. В магазинах других стран имена записаны вразнобой, поэтому там берём свои */
+const ownTrack = (r, cat, id, { artist, title }) =>
+  toTrack(cat.country ? { ...r, artistName: artist, trackName: title } : r, id);
 
 /* Пул песен категории. Пропавшие из iTunes треки просто не попадут в игру,
    а в консоль выведется подсказка запустить tools/check-tracks.html */
@@ -32,10 +50,10 @@ export async function buildCategoryPool(catId, { onProgress, onRetry } = {}) {
     const found = await lookupIds(cat.tracks.map(t => t[0]), { country: storeOf(cat), onRetry });
     list = [];
     let missing = 0;
-    for (const [id, , , year] of cat.tracks) {
+    for (const [id, artist, title, year] of cat.tracks) {
       const r = found.get(id);
       if (!r || !r.previewUrl) { missing++; continue; }
-      const t = toTrack(r, catId);
+      const t = ownTrack(r, cat, catId, { artist, title });
       if (year) t.year = year; // год оригинала из наших данных, не из iTunes
       list.push(t);
     }
@@ -43,7 +61,7 @@ export async function buildCategoryPool(catId, { onProgress, onRetry } = {}) {
       console.warn(`[Угадай песню] «${cat.name}»: ${missing} из ${cat.tracks.length} треков недоступны в iTunes. ` +
                    `Список — на странице tools/check-tracks.html`);
     }
-    list = dedupe(list);
+    // Повторов в наших списках нет (это проверяют тесты), а две разные «Невесты» нужны обе
     if (list.length) cacheSet(ck, list);
   }
   if (cat.years) list = list.filter(t => !t.year || (t.year >= cat.years[0] && t.year <= cat.years[1]));
@@ -115,7 +133,7 @@ export async function loadGenreTrack(genre, day, { onRetry } = {}) {
   for (const { g, songs } of rows) {
     const answer = songs.find(s => found.get(s.id)?.previewUrl);
     if (!answer) continue;
-    const value = { answer, track: toTrack(found.get(answer.id), g.id) };
+    const value = { answer, track: ownTrack(found.get(answer.id), g, g.id, answer) };
     cacheSet(key(g.id), value);
     if (g.id === genre.id) result = value;
   }
@@ -133,7 +151,7 @@ export async function loadFreeTrack(genre, { song = null, recent = [], today }, 
     const need = songs.filter(s => !freeTracks.has(s.id));
     if (!need.length) return;
     const found = await lookupIds(need.map(s => s.id), { country, onRetry });
-    for (const s of need) freeTracks.set(s.id, found.get(s.id)?.previewUrl ? toTrack(found.get(s.id), genre.id) : null);
+    for (const s of need) freeTracks.set(s.id, found.get(s.id)?.previewUrl ? ownTrack(found.get(s.id), genre, genre.id, s) : null);
   };
   if (song) {
     await lookup([song]);
