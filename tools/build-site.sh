@@ -16,7 +16,7 @@ cp -R style.css js assets manifest.webmanifest "$OUT/"
 # обновления новая страница могла получить старый скрипт, и кнопки не работали.
 # Кладём скрипты и стили по адресу с номером версии: новая страница берёт только свои файлы.
 # Копии без номера (js/, style.css) остаются для страниц, запомненных до этого правила.
-VERSION="$(cat style.css js/*.js | shasum | cut -c1-10)"
+VERSION="$( (cat style.css; find js -name "*.js" | LC_ALL=C sort | xargs cat) | shasum | cut -c1-10)"
 cp -R js "$OUT/js-$VERSION"
 cp style.css "$OUT/style-$VERSION.css"
 sed -e "s|__SITE_URL__|$URL|g" \
