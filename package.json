@@ -1,0 +1,9 @@
+{
+  "name": "ugadai-pesnyu",
+  "private": true,
+  "description": "Браузерная игра «Угадай песню»",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run-cli.mjs"
+  }
+}

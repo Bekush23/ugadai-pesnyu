@@ -1,5 +1,6 @@
-/* Запуск тестов из терминала без Node.js — встроенным в macOS движком JavaScriptCore:
-   ./tests/run.sh   (или вручную: jsc -m tests/run-cli.mjs из папки проекта) */
+/* Запуск тестов из терминала. Работает в двух движках:
+   npm test         — Node.js (на любом компьютере и в GitHub Actions)
+   ./tests/run.sh   — JavaScriptCore, встроен в macOS, Node.js не нужен */
 import { run } from "./harness.js";
 import "./game.test.js";
 import "./data.test.js";
@@ -10,4 +11,8 @@ const results = await run();
 for (const r of results) out((r.ok ? "  ✔ " : "  ✘ ") + r.name + (r.ok ? "" : "\n      " + r.error));
 const failed = results.filter(r => !r.ok).length;
 out(failed ? `\nУПАЛО: ${failed} из ${results.length}` : `\nВсе ${results.length} тестов прошли`);
-if (failed && globalThis.quit) globalThis.quit(1);
+// Код выхода 1, если что-то упало: по нему GitHub Actions понимает, что тесты не прошли
+if (failed) {
+  if (globalThis.process) globalThis.process.exitCode = 1;
+  else globalThis.quit?.(1);
+}

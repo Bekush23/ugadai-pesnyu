@@ -1,0 +1,50 @@
+# При каждом пуше: тесты. Если это ветка main и тесты прошли — публикация на GitHub Pages.
+name: Тесты и публикация
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # кнопка «Run workflow» на вкладке Actions
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Тесты
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+
+  deploy:
+    name: Публикация
+    needs: test # сломанная версия на сайт не попадёт
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Собрать папку сайта
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: ./tools/build-site.sh "$SITE_URL" _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
