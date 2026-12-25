@@ -6,12 +6,13 @@ import { songIndex } from "./search.js";
 import { pickFree } from "./unlimited.js";
 import { PER_ARTIST, MIN_ARTIST_POOL } from "./config.js";
 import { itunes } from "./itunes.js";
+import { storeOf, storeForQuery } from "./stores.js";
 import { cacheGet, cacheSet } from "./storage.js";
 import { shuffle, norm, hasWords, isGood, toTrack, dedupe, capPerArtist } from "./tracks.js";
 
 const LOOKUP_CHUNK = 150; // столько номеров влезает в один запрос lookup
 
-/* Сырые ответы iTunes по списку номеров → Map(trackId → результат) */
+/* Сырые ответы iTunes по списку номеров → Map(trackId → результат). opts: { country, onRetry } */
 async function lookupIds(ids, opts) {
   const found = new Map();
   for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
@@ -28,7 +29,7 @@ export async function buildCategoryPool(catId, { onProgress, onRetry } = {}) {
   const ck = "cat:" + catId;
   let list = cacheGet(ck);
   if (!list) {
-    const found = await lookupIds(cat.tracks.map(t => t[0]), { onRetry });
+    const found = await lookupIds(cat.tracks.map(t => t[0]), { country: storeOf(cat), onRetry });
     list = [];
     let missing = 0;
     for (const [id, , , year] of cat.tracks) {
@@ -54,7 +55,7 @@ export async function buildCategoryPool(catId, { onProgress, onRetry } = {}) {
 /* Для страницы проверки: какие треки категории пропали из iTunes или потеряли превью */
 export async function checkCategory(catId, opts) {
   const cat = CATS[catId];
-  const found = await lookupIds(cat.tracks.map(t => t[0]), opts);
+  const found = await lookupIds(cat.tracks.map(t => t[0]), { ...opts, country: storeOf(cat) });
   const rows = cat.tracks.map(([id, artist, title, year]) => ({ id, artist, title, year }));
   return {
     total: rows.length,
@@ -74,7 +75,8 @@ export async function buildArtistPool(query, { onRetry } = {}) {
 }
 
 async function fetchArtistPool(query, onRetry) {
-  const d = await itunes({ term: query, entity: "song", attribute: "artistTerm", limit: 200 }, "search", { onRetry });
+  const d = await itunes({ term: query, entity: "song", attribute: "artistTerm", limit: 200 }, "search",
+    { country: storeForQuery(query), onRetry });
   const res = (d.results || []).filter(r => r.kind === "song");
   if (!res.length) return { pool: [], name: query };
   // Основной артист — самый частый artistId среди треков, где имя похоже на запрос
@@ -100,14 +102,15 @@ async function fetchArtistPool(query, onRetry) {
 const SPARE = 4; // запасных песен на случай, если основной нет в iTunes
 
 /* Песня жанра в этот день → { track, answer }: track — из iTunes (звук, обложка), answer — строка
-   нашего списка, с ней сравниваем ответ. За один запрос загружаем сразу все жанры дня: у iTunes лимит.
+   нашего списка, с ней сравниваем ответ. За один запрос загружаем все жанры дня из того же магазина: у iTunes лимит.
    Нет основной песни — берём следующую по списку, одинаково у всех игроков. */
 export async function loadGenreTrack(genre, day, { onRetry } = {}) {
   const key = id => `guess:${day}:${id}`;
   const hit = cacheGet(key(genre.id));
   if (hit) return hit;
-  const rows = GENRES.map(g => ({ g, songs: Array.from({ length: SPARE + 1 }, (_, off) => songOfDay(g, day, off)) }));
-  const found = await lookupIds([...new Set(rows.flatMap(r => r.songs.map(s => s.id)))], { onRetry });
+  const country = storeOf(genre);
+  const rows = GENRES.filter(g => storeOf(g) === country).map(g => ({ g, songs: Array.from({ length: SPARE + 1 }, (_, off) => songOfDay(g, day, off)) }));
+  const found = await lookupIds([...new Set(rows.flatMap(r => r.songs.map(s => s.id)))], { country, onRetry });
   let result = null;
   for (const { g, songs } of rows) {
     const answer = songs.find(s => found.get(s.id)?.previewUrl);
@@ -121,14 +124,15 @@ export async function loadGenreTrack(genre, day, { onRetry } = {}) {
 }
 
 const FREE_BATCH = 10; // столько песен «Без лимита» узнаём у iTunes за один запрос
-const freeTracks = new Map(); // номер песни → track или null, если её нет в iTunes
+const freeByStore = {}; // магазин → Map(номер песни → track или null, если её там нет)
 
 /* Песня «Без лимита» → { track, answer }. song — продолжить начатую, иначе случайная новая */
 export async function loadFreeTrack(genre, { song = null, recent = [], today }, { onRetry } = {}) {
+  const country = storeOf(genre), freeTracks = freeByStore[country] ??= new Map();
   const lookup = async songs => {
     const need = songs.filter(s => !freeTracks.has(s.id));
     if (!need.length) return;
-    const found = await lookupIds(need.map(s => s.id), { onRetry });
+    const found = await lookupIds(need.map(s => s.id), { country, onRetry });
     for (const s of need) freeTracks.set(s.id, found.get(s.id)?.previewUrl ? toTrack(found.get(s.id), genre.id) : null);
   };
   if (song) {

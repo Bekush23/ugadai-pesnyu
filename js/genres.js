@@ -7,8 +7,8 @@ import { SCHEDULES } from "./schedules/index.js";
 const toSong = ([id, artist, title]) => ({ id, artist, title });
 const byId = Object.fromEntries(Object.entries(CATS).map(([cat, c]) => [cat, new Map(c.tracks.map(t => [t[0], toSong(t)]))]));
 
-/* Порядок вкладок. songs — все песни жанра, schedule — песни по дням (день №1 — первая) */
-const genre = (id, name) => ({ id, name, songs: [...byId[id].values()], schedule: SCHEDULES[id].map(n => byId[id].get(n)) });
+/* Порядок вкладок. country — магазин iTunes (stores.js), songs — все песни жанра, schedule — песни по дням (день №1 — первая) */
+const genre = (id, name) => ({ id, name, country: CATS[id].country, songs: [...byId[id].values()], schedule: SCHEDULES[id].map(n => byId[id].get(n)) });
 const hits = DAILY_SONGS.map(toSong);
 export const GENRES = [
   { id: "hits", name: "Хиты", songs: hits, schedule: hits }, // бывшая «Песня дня»

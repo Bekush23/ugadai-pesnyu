@@ -7,6 +7,8 @@
    за минуту), при ошибке повторяются с паузой, а после неудачи всех попыток
    поиск «остывает» и сразу отвечает ошибкой, чтобы не продлевать блокировку. */
 
+import { DEFAULT_STORE } from "./stores.js";
+
 export const MAX_PER_MINUTE = 15;           // с запасом от лимита ~20
 const WINDOW_MS = 60_000;
 const RETRY_DELAYS_MS = [3_000, 8_000];     // паузы перед 2-й и 3-й попыткой
@@ -64,13 +66,13 @@ function waitForSlot() {
 // «Остывание» отдельно для поиска и lookup: iTunes ограничивает их независимо
 const cooldownUntil = { search: 0, lookup: 0 };
 
-/* endpoint: "search" (поиск) или "lookup" (по номерам треков).
+/* endpoint: "search" (поиск) или "lookup" (по номерам треков). country — магазин, см. stores.js.
    onRetry(seconds, attempt) — сообщаем интерфейсу, что ждём перед повтором. */
-export async function itunes(params, endpoint = "search", { onRetry } = {}) {
+export async function itunes(params, endpoint = "search", { onRetry, country = DEFAULT_STORE } = {}) {
   const left = (cooldownUntil[endpoint] || 0) - Date.now();
   if (left > 0) throw new ItunesError("cooldown", Math.ceil(left / 1000));
 
-  const extra = endpoint === "search" ? { country: "US", media: "music" } : { country: "US" };
+  const extra = endpoint === "search" ? { country, media: "music" } : { country };
   const url = `https://itunes.apple.com/${endpoint}?` + new URLSearchParams({ ...params, ...extra });
 
   for (let attempt = 0; ; attempt++) {

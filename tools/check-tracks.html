@@ -28,6 +28,7 @@
 <script type="module">
   import { CATS } from "../js/categories.js";
   import { checkCategory } from "../js/catalog.js";
+  import { storeOf } from "../js/stores.js";
 
   const out = document.getElementById("out");
   const go = document.getElementById("go");
@@ -62,7 +63,7 @@
         });
         const bad = r.missing.length + r.noPreview.length;
         totalBad += bad;
-        h.textContent = `${cat.name}: ${r.total - bad} из ${r.total} доступны`;
+        h.textContent = `${cat.name}: ${r.total - bad} из ${r.total} доступны (магазин ${storeOf(cat)})`;
         h.className = bad ? "warn" : "ok";
         if (r.missing.length) box.appendChild(rowsTable(r.missing, "пропал из iTunes"));
         if (r.noPreview.length) box.appendChild(rowsTable(r.noPreview, "нет превью"));

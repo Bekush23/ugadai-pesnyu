@@ -6,6 +6,8 @@ import { sameSong, judge } from "../js/guess.js";
 import { songIndex, findSongs } from "../js/search.js";
 import { recordKey } from "../js/game.js";
 import { CATS } from "../js/categories.js";
+import { GENRES } from "../js/genres.js";
+import { storeOf, storeForQuery, DEFAULT_STORE } from "../js/stores.js";
 
 test("Кириллица сохраняется: регистр, ё = е, й не теряется", () => {
   assertEqual(norm("  ВСЁ идёт по Плану "), "все идет по плану");
@@ -95,4 +97,12 @@ test("Правило для названий на разных алфавита�
   const all = Object.values(CATS).flatMap(c => c.tracks.map(([, artist, title]) => ({ artist, title })));
   const strict = new Set(all.map(s => normalizeTitle(s.title) + "|" + normalizeArtist(s.artist)));
   assertEqual(songIndex(all).length, strict.size);
+});
+
+test("Магазин: страна берётся из категории, артиста кириллицей ищем в русском", () => {
+  assertEqual([storeOf({ country: "RU" }), storeOf({})], ["RU", DEFAULT_STORE]);
+  assertEqual(["Кино", "ЁЛКА", "MiyaGi & Энди Панда"].map(storeForQuery), ["RU", "RU", "RU"]);
+  assertEqual(["Queen", "Beyoncé", "", "a-ha"].map(storeForQuery), ["US", "US", "US", "US"]);
+  for (const [id, c] of Object.entries(CATS)) assert(/^[A-Z]{2}$/.test(storeOf(c)), id + ": страна — две заглавные буквы");
+  for (const g of GENRES.slice(1)) assertEqual(storeOf(g), storeOf(CATS[g.id]), g.name + ": у вкладки та же страна, что у категории");
 });
