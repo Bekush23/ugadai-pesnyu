@@ -1,7 +1,7 @@
 /* Хранение угадывания по попыткам: у каждого жанра своё состояние и статистика.
    Каждый раз читаем свежие данные, чтобы две открытые вкладки не затирали друг друга. */
 import { loadDaily, loadGuess, saveGuess } from "./storage.js";
-import { utcDay } from "./daily.js";
+import { utcDay } from "./days.js";
 import { genreById, songOfDay } from "./genres.js";
 import { rollGenre, migrateDaily, countDay, countFree } from "./stats.js";
 

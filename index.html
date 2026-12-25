@@ -48,11 +48,10 @@
     <div class="record-pill" id="home-record">🏆 Рекорд: 0</div>
 
     <button class="daily-card" id="daily-card">
-      <span class="dc-top"><span class="dc-badge" id="dc-num">Песня дня</span><span class="dc-status" id="dc-status"></span></span>
-      <span class="dc-title">Одна песня на всех</span>
-      <span class="dc-sub">Угадайте за 6 попыток: отрывок растёт от 1 до 16&nbsp;с</span>
+      <span class="dc-top"><span class="dc-badge" id="dc-num">Песни дня</span><span class="dc-status" id="dc-status"></span></span>
+      <span class="dc-title">Семь жанров — семь песен</span>
+      <span class="dc-sub">Каждый день новые, одни на всех. Начните с 0,1&nbsp;секунды</span>
     </button>
-    <button class="btn ghost block arch-open" id="arch-open">Архив: сыграть прошлые дни</button>
 
     <h2 class="section">Классика: 10 раундов по 10&nbsp;секунд, 4 варианта</h2>
     <div class="cats" id="cats"></div>
@@ -70,68 +69,39 @@
     <div class="footer">Отрывки песен: iTunes Search API (Apple)</div>
   </section>
 
-  <!-- Архив песен дня -->
-  <section class="screen" id="scr-archive">
+  <!-- Угадывание по попыткам: песни дня по жанрам -->
+  <section class="screen" id="scr-guess">
     <div class="hud">
-      <button class="chip back" id="arch-back">← Меню</button>
-      <div class="chip" id="arch-sum"></div>
+      <button class="chip back" id="g-back">← Меню</button>
+      <div class="chip" id="g-num"></div>
+      <div class="chip" id="g-left"></div>
     </div>
-    <h2 class="arch-title">Архив песен дня</h2>
-    <p class="arch-note">Статистика архива отдельная: на серию и общую статистику он не влияет.</p>
-    <ul class="arch-list" id="arch-list"></ul>
-  </section>
-
-  <!-- Песня дня -->
-  <section class="screen" id="scr-daily">
-    <div class="hud">
-      <button class="chip back" id="d-back" aria-label="В меню">← Меню</button>
-      <div class="chip" id="d-num">Песня дня</div>
-      <div class="chip" id="d-left">Попытка 1/6</div>
-    </div>
+    <nav class="g-tabs" id="g-tabs" aria-label="Жанры"></nav>
 
     <div class="stage d-stage">
-      <div class="d-bar" id="d-bar" aria-hidden="true"><i class="d-open" id="d-open"></i><i class="d-pos" id="d-pos"></i></div>
-      <div class="d-times"><span id="d-time">0:00</span><span>0:16</span></div>
-      <button class="d-play" id="d-play" aria-label="Слушать фрагмент">▶</button>
-      <div class="d-hint" id="d-hint">Слушать 1&nbsp;секунду</div>
+      <div class="g-bar" id="g-bar" aria-hidden="true"></div>
+      <div class="d-times"><span id="g-time"></span><span id="g-max"></span></div>
+      <button class="d-play" id="g-play">▶</button>
+      <div class="d-hint" id="g-hint" aria-hidden="true"></div>
     </div>
+    <div class="d-msg" id="g-msg" aria-live="polite"></div>
 
-    <div class="d-msg" id="d-msg" aria-live="polite"></div>
-    <form class="d-form" id="d-form" autocomplete="off">
-      <div class="ac">
-        <input type="text" id="d-input" placeholder="Исполнитель или название…" enterkeyhint="done"
-               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="d-list" aria-label="Ваш ответ">
-        <ul class="ac-list" id="d-list" role="listbox"></ul>
+    <form class="d-form" id="g-form" autocomplete="off">
+      <div class="ac" id="g-ac">
+        <input type="text" id="g-input" placeholder="Название или исполнитель…" enterkeyhint="done" autocorrect="off" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="g-list" aria-label="Найдите песню">
+        <ul class="ac-list" id="g-list" role="listbox" aria-label="Песни"></ul>
       </div>
-      <div class="row">
-        <button type="button" class="btn ghost" id="d-skip">Пропустить (+1&nbsp;с)</button>
-        <button type="submit" class="btn" id="d-submit">Ответить</button>
+      <div class="g-picked" id="g-picked" hidden>
+        <span aria-hidden="true">♪</span>
+        <span class="g-picked-song" id="g-picked-song"></span>
+        <button type="button" id="g-clear" aria-label="Очистить выбор">✕</button>
       </div>
+      <button type="submit" class="btn block" id="g-action"></button>
     </form>
-    <ol class="d-tries" id="d-tries" aria-label="Попытки"></ol>
-
-    <div class="d-end" id="d-end">
-      <div class="reveal show">
-        <div class="top">
-          <img id="d-img" alt="">
-          <div>
-            <div class="verdict" id="d-verdict"></div>
-            <div class="song" id="d-song"></div>
-            <div class="art" id="d-art"></div>
-          </div>
-        </div>
-        <div class="acts">
-          <a class="am-badge" id="d-link" target="_blank" rel="noopener"><img src="assets/apple-music-badge.svg" alt="Listen on Apple Music" width="140" height="41"></a>
-          <button class="btn" id="d-share">Поделиться</button>
-        </div>
-        <div class="d-copied" id="d-copied" aria-live="polite"></div>
-      </div>
-      <div class="d-next" id="d-next">Следующая песня через <b id="d-countdown">--:--:--</b></div>
-      <button class="btn ghost block arch-open" id="d-archive">Прошлые песни дня</button>
-      <h2 class="section" id="d-stats-title">Статистика</h2>
-      <div class="stats" id="d-stats"></div>
-      <div class="d-dist" id="d-dist"></div>
-    </div>
+    <button class="btn block" id="g-result" hidden>Показать результат</button>
+    <ol class="d-tries" id="g-tries" aria-label="Попытки"></ol>
+    <div class="d-next">Новые песни через <b id="g-countdown">--:--:--</b></div>
   </section>
 
   <!-- Загрузка -->
@@ -208,12 +178,40 @@
 <!-- Как играть: открывается само при первом заходе -->
 <dialog class="help" id="help" aria-labelledby="help-title">
   <h2 id="help-title">Как играть</h2>
-  <h3>Песня дня</h3>
-  <p>Одна песня на всех, новая каждый день. Сначала звучит 1&nbsp;секунда. После ошибки или пропуска отрывок становится длиннее. Всего 6 попыток.</p>
+  <h3>Песни дня</h3>
+  <p>Каждый день — по песне в семи жанрах, у всех игроков одинаковые. Сначала звучит 0,1&nbsp;секунды, после ошибки или пропуска отрывок длиннее. Попыток пять. Жёлтая строка: исполнитель верный, песня другая.</p>
   <h3>Классика и игра по артисту</h3>
   <p>10 раундов, в каждом 4 варианта и 10&nbsp;секунд. Чем быстрее верный ответ, тем больше очков. Несколько верных подряд дают бонус.</p>
   <p class="keys">На компьютере отвечайте клавишами <span style="white-space:nowrap">1–4</span>, дальше — Enter.</p>
   <button class="btn block" id="help-ok">Понятно</button>
+</dialog>
+
+<!-- Окно в конце песни -->
+<dialog class="help g-end" id="g-end" aria-labelledby="ge-title">
+  <button class="ge-close" id="ge-close" aria-label="Закрыть">✕</button>
+  <div class="verdict" id="ge-verdict"></div>
+  <div class="ge-song">
+    <img id="ge-img" alt="">
+    <div>
+      <h2 id="ge-title">Это была…</h2>
+      <div class="song" id="ge-song"></div>
+      <div class="art" id="ge-art"></div>
+    </div>
+  </div>
+  <div class="ge-line" aria-hidden="true"><i id="ge-pos"></i></div>
+  <div class="ge-acts">
+    <button class="btn ghost" id="ge-play"></button>
+    <a class="am-badge" id="ge-link" target="_blank" rel="noopener"><img src="assets/apple-music-badge.svg" alt="Listen on Apple Music" width="140" height="41"></a>
+  </div>
+  <h3 class="section" id="ge-stats-title"></h3>
+  <div class="stats" id="ge-stats"></div>
+  <div class="d-dist" id="ge-dist"></div>
+  <div class="ge-btns">
+    <button class="btn ghost block" id="ge-share">Поделиться</button>
+    <div class="d-copied" id="ge-copied" aria-live="polite"></div>
+    <button class="btn block" id="ge-next"></button>
+    <p id="ge-all" hidden>Все жанры на сегодня сыграны. Завтра будут новые песни.</p>
+  </div>
 </dialog>
 
 <!-- Установка на iPhone и iPad -->

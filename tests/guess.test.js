@@ -3,7 +3,7 @@ import { test, assert, assertEqual } from "./harness.js";
 import { GUESS_STEPS } from "../js/config.js";
 import { newGuessState, openSeconds, isLastTry, judge, applyTry, alreadyGuessed, actionFor, shareGuessText } from "../js/guess.js";
 import { GENRES, genreById, songOfDay } from "../js/genres.js";
-import { DAY_ZERO, dailyIndex, dayDate } from "../js/daily.js";
+import { DAY_ZERO } from "../js/days.js";
 import { DAILY_SONGS } from "../js/daily-songs.js";
 import { sharesArtist } from "../js/tracks.js";
 import { sameSong } from "../js/guess.js";
@@ -87,8 +87,7 @@ test("Жанры: семь вкладок в нужном порядке", () =>
 
 test("Хиты продолжают прежнюю «Песню дня»: те же песни в те же дни", () => {
   for (let d = 0; d < 500; d++) {
-    const old = DAILY_SONGS[dailyIndex(dayDate(DAY_ZERO + d), DAILY_SONGS.length)];
-    assertEqual(songOfDay(genreById("hits"), DAY_ZERO + d).id, old[0]);
+    assertEqual(songOfDay(genreById("hits"), DAY_ZERO + d).id, DAILY_SONGS[d % DAILY_SONGS.length][0]);
   }
 });
 

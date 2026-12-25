@@ -7,8 +7,7 @@
 import { writeFileSync } from "node:fs";
 import { CATS } from "../js/categories.js";
 import { DAILY_SONGS } from "../js/daily-songs.js";
-import { normalizeTitle } from "../js/daily.js";
-import { parseArtists } from "../js/tracks.js";
+import { normalizeTitle, parseArtists } from "../js/tracks.js";
 
 const file = new URL("../js/schedules/index.js", import.meta.url);
 const old = await import(file).then(m => m.SCHEDULES, () => ({}));

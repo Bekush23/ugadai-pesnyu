@@ -4,8 +4,7 @@
    type: "wrong" — не та песня и не тот исполнитель, "artist" — исполнитель верный, песня нет,
    "correct" — угадано, "skip" — пропуск (song = null). */
 import { GUESS_STEPS } from "./config.js";
-import { normalizeTitle } from "./daily.js";
-import { sharesArtist } from "./tracks.js";
+import { sharesArtist, normalizeTitle } from "./tracks.js";
 
 export const newGuessState = (day = null) => ({ day, guesses: [], done: false, won: false });
 

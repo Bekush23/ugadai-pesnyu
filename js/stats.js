@@ -40,6 +40,10 @@ export function countDay(stats, state) {
 /* Законченная песня «Без лимита»: серия — побед подряд, без привязки к дням */
 export const countFree = (stats, state) => state.done ? count(stats, state, state.won ? stats.streak + 1 : 0) : stats;
 
+/* Серия для показа: если вчера не выиграли (и сегодня ещё нет) — серия прервалась */
+export const visibleStreak = (stats, today) => stats.lastWonDay === today || stats.lastWonDay === today - 1 ? stats.streak : 0;
+export const winRate = s => s.played ? Math.round(100 * s.won / s.played) : 0;
+
 /* Среднее число попыток в угаданных песнях или null */
 export function averageTries(stats) {
   return stats.won ? stats.dist.reduce((sum, n, i) => sum + n * (i + 1), 0) / stats.won : null;

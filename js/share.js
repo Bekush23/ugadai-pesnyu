@@ -7,7 +7,8 @@ export async function copyText(text) {
     // Запасной способ для старых браузеров и страниц без https
     const ta = document.createElement("textarea");
     ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
+    // Пока открыто окно, всё вне его недоступно, даже для копирования
+    (document.querySelector("dialog[open]") || document.body).appendChild(ta); ta.select();
     let ok = false;
     try { ok = document.execCommand("copy"); } catch {}
     ta.remove();

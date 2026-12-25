@@ -10,7 +10,7 @@ import { loadVisual, startVisual, stopVisual } from "./visualizer.js";
 import { initSound, initHelp } from "./sound-ui.js";
 import { copyText, siteUrl } from "./share.js";
 import { initInstall } from "./install.js";
-import { openDaily, openArchive, renderDailyCard } from "./daily-ui.js";
+import { openGuess, renderGuessCard } from "./guess-ui.js";
 import {
   createGame, startRound, submitAnswer, replaceCurrent, nextRound,
   isArtistMode, isLastRound, averageTime, applyRecord, recordKey, shareClassicText
@@ -61,7 +61,7 @@ const showRetry = (sec, attempt) => ui.loadingNote(`iTunes не ответил �
 const modeLabel = () => isArtistMode(game) ? "Артист: " + game.label : game.label;
 
 function goHome() {
-  renderDailyCard();
+  renderGuessCard();
   ui.renderHome(CATS, loadRecords(), id => startGame({ type: "cat", id }));
   ui.show("scr-home");
 }
@@ -212,14 +212,13 @@ function goArtist() {
   startGame({ type: "artist", query: q });
 }
 
-$("daily-card").onclick = () => openDaily(goHome);
+$("daily-card").onclick = () => openGuess(goHome);
 $("rv-next").onclick = goNext;
 $("quit").onclick = () => { stopRound(); game = null; goHome(); };
 $("res-again").onclick = () => { if (game) startGame(game.mode); };
 $("res-share").onclick = async () => {
   if (game) $("res-copied").textContent = await copyText(shareClassicText(game, modeLabel(), siteUrl()));
 };
-$("arch-open").onclick = () => openArchive(goHome);
 $("res-menu").onclick = goHome;
 $("artist-go").onclick = goArtist;
 $("artist-input").addEventListener("keydown", e => { if (e.key === "Enter") goArtist(); });

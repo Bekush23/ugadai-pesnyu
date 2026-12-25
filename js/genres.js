@@ -1,7 +1,7 @@
 /* Жанры угадывания по попыткам и песня дня для каждого из них */
 import { CATS } from "./categories.js";
 import { DAILY_SONGS } from "./daily-songs.js";
-import { DAY_ZERO } from "./daily.js";
+import { DAY_ZERO } from "./days.js";
 import { SCHEDULES } from "./schedules/index.js";
 
 const toSong = ([id, artist, title]) => ({ id, artist, title });

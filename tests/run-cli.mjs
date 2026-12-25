@@ -4,9 +4,9 @@
 import { run } from "./harness.js";
 import "./game.test.js";
 import "./data.test.js";
-import "./daily.test.js";
+import "./days.test.js";
 import "./polish.test.js";
-import "./archive.test.js";
+import "./records.test.js";
 import "./guess.test.js";
 import "./stats.test.js";
 

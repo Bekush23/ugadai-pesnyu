@@ -1,10 +1,10 @@
 /* Тесты статистики по жанрам и переноса прежней «Песни дня» */
 import { test, assert, assertEqual } from "./harness.js";
-import { emptyStats, countDay, countFree, averageTries, archiveStats, rollGenre, fitDist, migrateDaily } from "../js/stats.js";
+import { visibleStreak, winRate, emptyStats, countDay, countFree, averageTries, archiveStats, rollGenre, fitDist, migrateDaily } from "../js/stats.js";
 import { newGuessState, applyTry } from "../js/guess.js";
 import { genreData, saveToday, saveArchive, saveFree } from "../js/guess-store.js";
 import { genreById, songOfDay } from "../js/genres.js";
-import * as old from "../js/daily.js";
+import * as old from "../js/days.js";
 
 const A = { artist: "Queen", title: "Bohemian Rhapsody" };
 const D = old.DAY_ZERO + 20;
@@ -58,16 +58,21 @@ test("Новый день: сыгранный уходит в архив, нед
   assertEqual(rollGenre(half, D + 1), half, "повторный вызов ничего не меняет");
 });
 
+test("Процент побед и показ серии", () => {
+  const s = countDay(countDay(emptyStats(), game(D, 1)), game(D + 1, 5, false));
+  assertEqual([winRate(s), winRate(emptyStats())], [50, 0]);
+  const w = countDay(emptyStats(), game(D, 1));
+  assertEqual([visibleStreak(w, D), visibleStreak(w, D + 1), visibleStreak(w, D + 2)], [1, 1, 0], "через день без игры серия прервана");
+});
+
 /* ---- Перенос ---- */
-const oldGame = (day, tries, won) => {
-  let s = old.newDailyState(day);
-  for (let i = 1; i < tries; i++) s = old.applyGuess(s, null, A);
-  return old.applyGuess(s, won ? "Bohemian Rhapsody" : null, A);
-};
+// Формат прежней версии: 6 попыток, ответ текстом «Исполнитель — Название»
+const skips = n => Array.from({ length: n }, () => ({ type: "skip", text: null }));
+const oldGame = (day, tries, won) =>
+  ({ day, guesses: [...skips(tries - 1), won ? { type: "correct", text: "Bohemian Rhapsody" } : skips(1)[0]], done: true, won });
 
 test("Перенос: серия, рекорд серии и проценты сохраняются, 6-я попытка идёт в 5-ю", () => {
-  let st = old.emptyStats();
-  for (const [d, t] of [[D - 3, 2], [D - 2, 6], [D - 1, 5]]) st = old.updateStats(st, oldGame(d, t, true));
+  const st = { played: 3, won: 3, streak: 3, maxStreak: 3, dist: [0, 1, 0, 0, 1, 1], lastWonDay: D - 1, lastDay: D - 1 };
   const m = rollGenre(migrateDaily({ stats: st, today: oldGame(D - 1, 5, true) }, () => A), D);
   assertEqual(m.stats, { played: 3, won: 3, streak: 3, maxStreak: 3, dist: [0, 1, 0, 0, 2], lastWonDay: D - 1, lastDay: D - 1 });
   assertEqual(countDay(m.stats, game(D, 1)).streak, 4, "серия продолжается сегодня");
@@ -83,8 +88,8 @@ test("Перенос состояний: лишняя попытка убира�
 });
 
 test("Перенос начатого дня: остаётся хотя бы одна попытка, ошибка с верным исполнителем — жёлтая", () => {
-  let s = old.newDailyState(D);
-  for (const g of ["Queen — We Will Rock You", "Adele — Hello", "Hello", null, null]) s = old.applyGuess(s, g, A);
+  const wrong = text => ({ type: "wrong", text });
+  const s = { day: D, guesses: [wrong("Queen — We Will Rock You"), wrong("Adele — Hello"), wrong("Hello"), ...skips(2)], done: false, won: false };
   const t = migrateDaily({ today: s }, () => A).today;
   assertEqual(t.guesses.map(g => g.type), ["artist", "wrong", "wrong", "skip"]);
   assertEqual(t.guesses[0].song, { artist: "Queen", title: "We Will Rock You" });
@@ -94,7 +99,7 @@ test("Перенос начатого дня: остаётся хотя бы о�
 
 /* ---- Хранилище целиком ---- */
 test("Хранилище: первый запуск переносит «Песню дня» в «Хиты», старая запись цела", () => {
-  let st = old.updateStats(old.updateStats(old.emptyStats(), oldGame(D - 2, 1, true)), oldGame(D - 1, 2, true));
+  const st = { played: 2, won: 2, streak: 2, maxStreak: 2, dist: [1, 1, 0, 0, 0, 0], lastWonDay: D - 1, lastDay: D - 1 };
   withStorage({ [OLD]: { stats: st, today: oldGame(D - 1, 2, true) } }, map => {
     const before = map.get(OLD);
     assertEqual(genreData("hits", D).stats.streak, 2);

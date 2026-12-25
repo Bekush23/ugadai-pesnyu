@@ -65,6 +65,14 @@ export function cleanTitle(t) {
     .replace(/\s+-\s+.*\b(remaster(ed)?|version|mono|stereo|single|from|soundtrack|original|motion picture)\b.*$/i, "")
     .replace(/\s{2,}/g, " ").trim();
 }
+/* Название для сравнения песен: без регистра, «The», скобок вроде (Remastered) и хвоста « - Single Version» */
+export function normalizeTitle(t) {
+  return norm(cleanTitle(t)
+    .replace(/[\(\[][^\)\]]*[\)\]]/g, " ")
+    .replace(/\s+-\s+.*$/, ""))
+    .replace(/^the /, "").trim();
+}
+
 /* Ключ названия: по нему ищем дубли и проверяем ответ */
 export function titleKey(t) {
   return norm(cleanTitle(t).replace(/[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+-\s+.*$/, ""));

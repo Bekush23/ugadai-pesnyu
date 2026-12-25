@@ -1,7 +1,7 @@
 /* Кнопка звука, ползунок громкости и окно «Как играть» */
 import * as audio from "./audio.js";
 import { setClipLevel } from "./clip.js";
-import { loadSettings, saveSettings, loadRecords, loadDaily } from "./storage.js";
+import { loadSettings, saveSettings, loadRecords, loadDaily, loadGuess } from "./storage.js";
 import { isSilent, toggleSound, slideVolume } from "./sound-state.js";
 import { $ } from "./ui.js";
 
@@ -42,6 +42,6 @@ export function initHelp() {
   dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); }); // нажатие мимо окна
   dlg.addEventListener("close", () => { settings.seenHelp = true; saveSettings(settings); });
   // Тем, кто уже играл до появления этого окна, сам не показываем
-  const played = Object.keys(loadRecords()).length > 0 || !!loadDaily().today;
+  const played = Object.keys(loadRecords()).length > 0 || !!loadDaily().today || !!loadGuess();
   if (!settings.seenHelp && !played) dlg.showModal();
 }
