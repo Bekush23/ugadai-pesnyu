@@ -10,6 +10,8 @@ const fmt = n => n.toLocaleString("ru-RU");
 
 export function show(screenId) {
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === screenId));
+  // Сообщения для чтения с экрана относятся к прошлому экрану — там мог остаться ответ раунда
+  document.querySelectorAll("[aria-live]").forEach(e => { e.textContent = ""; });
   window.scrollTo(0, 0);
 }
 
@@ -166,9 +168,7 @@ export function renderResult({ game, label, isNew, prevBest, avg }) {
     : `${artist ? "Рекорд по артисту" : "Рекорд категории"}: ${fmt(prevBest)}`;
   $("res-correct").textContent = `${game.correct}/${game.total}`;
   $("res-streak").textContent = game.bestStreak;
-  $("res-avg").textContent = avg == null ? "—" : avg.toFixed(1) + " с";
-
-  announce(`Игра окончена. ${isNew ? "Новый рекорд! " : ""}Очков: ${game.score}. Угадано ${game.correct} из ${game.total}.`);
+  $("res-avg").textContent = avg == null ? "—" : avg.toFixed(1) + "\u00a0с";
 
   const sum = $("res-summary");
   sum.innerHTML = "";
@@ -183,6 +183,7 @@ export function renderResult({ game, label, isNew, prevBest, avg }) {
     sum.appendChild(d);
   });
   show("scr-result");
+  announce(`Игра окончена. ${isNew ? "Новый рекорд! " : ""}Очков: ${game.score}. Угадано ${game.correct} из ${game.total}.`); // после show: он очищает старые сообщения
 }
 
 export function confetti() {

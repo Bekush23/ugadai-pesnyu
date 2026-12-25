@@ -4,7 +4,7 @@ import * as audio from "./audio.js";
 import { loadDailyTrack, songSuggestions, findSuggestions } from "./catalog.js";
 import {
   STAGES, MAX_TRIES, utcDay, dayDate, dayNumber, rollover, archiveDays, archiveStats, msUntilNextDay, formatCountdown,
-  newDailyState, applyGuess, currentStage, alreadyTried, shareText,
+  newDailyState, applyGuess, isKnownSong, enterChoice, currentStage, alreadyTried, shareText,
   updateStats, visibleStreak, winRate
 } from "./daily.js";
 import { loadDaily, saveDaily } from "./storage.js";
@@ -68,7 +68,7 @@ async function openDay(next, back) {
   let track;
   try {
     track = await loadDailyTrack(dayDate(next.day), {
-      onRetry: (sec, n) => loadingNote(`iTunes не ответил — пробуем ещё раз через ${sec} с (попытка ${n} из 3)…`)
+      onRetry: (sec, n) => loadingNote(`iTunes не ответил — пробуем ещё раз через ${sec}\u00a0с (попытка ${n} из 3)…`)
     });
     await audio.loadClip(track.preview, { randomStart: false });
   } catch {
@@ -152,7 +152,7 @@ function render() {
   // Попытки
   const list = $("d-tries");
   list.innerHTML = "";
-  for (let k = 0; k < MAX_TRIES; k++) {
+  for (let k = 0; k < (state.done ? i : MAX_TRIES); k++) { // после конца дня пустые строки не нужны
     const li = document.createElement("li");
     const g = state.guesses[k];
     const ic = document.createElement("span"); ic.className = "ic";
@@ -163,7 +163,9 @@ function render() {
       tx.textContent = g.type === "skip" ? "Пропуск" : g.text;
     } else if (k === i && !state.done) {
       li.className = "now";
-      tx.textContent = `${STAGES[k]} ${secWord(STAGES[k])} — ваш ответ?`;
+      tx.textContent = `${STAGES[k]}\u00a0${secWord(STAGES[k])} — ваш ответ?`;
+    } else {
+      li.className = "empty";
     }
     li.append(ic, tx);
     list.appendChild(li);
@@ -173,14 +175,14 @@ function render() {
   const open = state.done ? TOTAL : currentStage(state);
   $("d-open").style.width = (100 * open / TOTAL) + "%";
   setPos(0);
-  $("d-hint").textContent = state.done ? "Слушать песню целиком" : `Слушать ${open} ${secWord(open)}`;
+  $("d-hint").textContent = state.done ? "Слушать песню целиком" : `Слушать ${open}\u00a0${secWord(open)}`;
   $("d-play").textContent = playing ? "■" : "▶";
 
   // Ввод
   $("d-form").hidden = state.done;
   if (!state.done) {
     const add = i < MAX_TRIES - 1 ? STAGES[i + 1] - STAGES[i] : 0;
-    $("d-skip").textContent = add ? `Пропустить (+${add} с)` : "Сдаться";
+    $("d-skip").textContent = add ? `Пропустить (+${add}\u00a0с)` : "Сдаться";
   }
 
   // Конец дня
@@ -267,6 +269,7 @@ function guess(text) {
     text = text.trim();
     if (!text) { $("d-msg").textContent = "Введите ответ или выберите песню из подсказок"; return; }
     if (alreadyTried(D.state, text)) { $("d-msg").textContent = "Этот ответ уже был — попробуйте другой"; return; }
+    if (!isKnownSong(text, songSuggestions().items, D.track)) { $("d-msg").textContent = "Выберите песню из списка подсказок"; return; }
   }
   stopPlaying();
   D.state = applyGuess(D.state, text, D.track, songSuggestions().known);
@@ -276,7 +279,7 @@ function guess(text) {
     $("d-msg").textContent = D.state.won ? "Верно! 🎉" : "Попытки закончились";
   } else {
     const n = currentStage(D.state);
-    $("d-msg").textContent = (last.type === "skip" ? "Пропуск. " : "Мимо! ") + `Теперь открыто ${n} ${secWord(n)}`;
+    $("d-msg").textContent = (last.type === "skip" ? "Пропуск. " : "Мимо! ") + `Теперь открыто ${n}\u00a0${secWord(n)}`;
   }
   persist();
   $("d-input").value = "";
@@ -322,7 +325,7 @@ function renderList(items) {
   $("d-input").setAttribute("aria-expanded", String(items.length > 0));
 }
 function closeList() { renderList([]); $("d-input").removeAttribute("aria-activedescendant"); }
-function pick(label) { $("d-input").value = label; closeList(); $("d-input").focus(); }
+function pick(label) { $("d-msg").textContent = ""; $("d-input").value = label; closeList(); $("d-input").focus(); }
 function moveActive(delta) {
   const items = [...$("d-list").children];
   if (!items.length) return;
@@ -346,11 +349,16 @@ $("d-skip").onclick = () => guess(null);
 $("d-share").onclick = share;
 $("d-form").addEventListener("submit", e => { e.preventDefault(); guess($("d-input").value); });
 $("d-input").addEventListener("input", e => renderList(findSuggestions(e.target.value)));
-$("d-input").addEventListener("blur", () => setTimeout(closeList, 100));
+// Закрываем с задержкой, но не если игрок уже вернулся в поле
+$("d-input").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("d-input")) closeList(); }, 100));
 $("d-input").addEventListener("keydown", e => {
   const open = $("d-list").classList.contains("show");
   if (e.key === "ArrowDown") { e.preventDefault(); moveActive(1); }
   else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
   else if (e.key === "Escape") closeList();
-  else if (e.key === "Enter" && open && active >= 0) { e.preventDefault(); pick($("d-list").children[active].textContent); }
+  else if (e.key === "Enter" && open) {
+    // Enter при открытом списке только выбирает песню, отправляет ответ следующий Enter
+    const items = $("d-list").children, k = enterChoice(items.length, active);
+    if (k >= 0) { e.preventDefault(); pick(items[k].textContent); }
+  }
 });

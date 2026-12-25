@@ -51,12 +51,12 @@ audio.onPlaybackChange(playing => {
 function itunesMessage(e, forSearch) {
   if (!(e instanceof ItunesError)) return "Что-то пошло не так. Попробуйте ещё раз.";
   const tip = forSearch ? " А пока можно сыграть в любую категорию — они работают без поиска." : "";
-  if (e.code === "cooldown") return `iTunes недавно не отвечал. Попробуйте через ${e.retryInSec} с.` + tip;
+  if (e.code === "cooldown") return `iTunes недавно не отвечал. Попробуйте через ${e.retryInSec}\u00a0с.` + tip;
   return (forSearch
     ? "Поиск iTunes не ответил даже с трёх попыток. Обычно это значит, что iTunes временно ограничил запросы — подождите пару минут."
     : "Не получилось загрузить песни из iTunes. Проверьте интернет и попробуйте ещё раз.") + tip;
 }
-const showRetry = (sec, attempt) => ui.loadingNote(`iTunes не ответил — пробуем ещё раз через ${sec} с (попытка ${attempt} из 3)…`);
+const showRetry = (sec, attempt) => ui.loadingNote(`iTunes не ответил — пробуем ещё раз через ${sec}\u00a0с (попытка ${attempt} из 3)…`);
 
 const modeLabel = () => isArtistMode(game) ? "Артист: " + game.label : game.label;
 

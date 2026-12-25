@@ -122,7 +122,7 @@ export function songSuggestions() {
     known.add(normalizeTitle(title));
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push({ label: `${artist} — ${title}`, hay: norm(artist + " " + title) });
+    items.push({ artist, title, label: `${artist} — ${title}`, hay: norm(artist + " " + title) });
   }
   items.sort((a, b) => a.label.localeCompare(b.label));
   suggestionCache = { items, known };

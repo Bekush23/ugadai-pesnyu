@@ -98,6 +98,18 @@ export function checkGuess(text, track, knownTitles = null) {
   return given.some(a => wantArtists.some(w => fuzzyEqual(a, w)));
 }
 
+/* Есть ли введённая песня в списке игры (опечатки прощаем так же, как в ответе).
+   Нет — это не ответ, а случайный текст: попытку за него не снимаем.
+   songs: [{ artist, title }], track — песня дня: её название в iTunes может чуть
+   отличаться от списка, поэтому верный ответ принимаем в любом случае. */
+export function isKnownSong(text, songs, track = null) {
+  return (!!track && checkGuess(text, track)) || songs.some(s => checkGuess(text, s));
+}
+
+/* Какую подсказку берёт Enter: выбранную стрелками, а если не выбрана — первую.
+   count — сколько подсказок открыто, active — номер выбранной или -1. Нет подсказок — -1 */
+export const enterChoice = (count, active) => count ? Math.max(0, active) : -1;
+
 /* ---- Состояние дня ----
    { day, guesses: [{ type: "wrong" | "skip" | "correct", text }], done, won } */
 export function newDailyState(day) {

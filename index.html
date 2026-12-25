@@ -43,18 +43,18 @@
   <section class="screen active" id="scr-home">
     <div class="logo">
       <h1>Угадай песню</h1>
-      <p>10 раундов · 10 секунд · 4 варианта</p>
+      <p>Узнаете хит с первых секунд?</p>
     </div>
     <div class="record-pill" id="home-record">🏆 Рекорд: 0</div>
 
     <button class="daily-card" id="daily-card">
       <span class="dc-top"><span class="dc-badge" id="dc-num">Песня дня</span><span class="dc-status" id="dc-status"></span></span>
       <span class="dc-title">Одна песня на всех</span>
-      <span class="dc-sub">Угадайте за 6 попыток: отрывок растёт 1 → 2 → 4 → 7 → 11 → 16 с</span>
+      <span class="dc-sub">Угадайте за 6 попыток: отрывок растёт от 1 до 16&nbsp;с</span>
     </button>
     <button class="btn ghost block arch-open" id="arch-open">Архив: сыграть прошлые дни</button>
 
-    <h2 class="section">Классика: 10 раундов, 4 варианта</h2>
+    <h2 class="section">Классика: 10 раундов по 10&nbsp;секунд, 4 варианта</h2>
     <div class="cats" id="cats"></div>
 
     <div class="artist-box">
@@ -89,15 +89,14 @@
       <div class="chip" id="d-left">Попытка 1/6</div>
     </div>
 
-    <ol class="d-tries" id="d-tries" aria-label="Попытки"></ol>
-
     <div class="stage d-stage">
       <div class="d-bar" id="d-bar" aria-hidden="true"><i class="d-open" id="d-open"></i><i class="d-pos" id="d-pos"></i></div>
       <div class="d-times"><span id="d-time">0:00</span><span>0:16</span></div>
       <button class="d-play" id="d-play" aria-label="Слушать фрагмент">▶</button>
-      <div class="d-hint" id="d-hint">Слушать 1 секунду</div>
+      <div class="d-hint" id="d-hint">Слушать 1&nbsp;секунду</div>
     </div>
 
+    <div class="d-msg" id="d-msg" aria-live="polite"></div>
     <form class="d-form" id="d-form" autocomplete="off">
       <div class="ac">
         <input type="text" id="d-input" placeholder="Исполнитель или название…" enterkeyhint="done"
@@ -105,11 +104,11 @@
         <ul class="ac-list" id="d-list" role="listbox"></ul>
       </div>
       <div class="row">
-        <button type="button" class="btn ghost" id="d-skip">Пропустить (+1 с)</button>
+        <button type="button" class="btn ghost" id="d-skip">Пропустить (+1&nbsp;с)</button>
         <button type="submit" class="btn" id="d-submit">Ответить</button>
       </div>
     </form>
-    <div class="d-msg" id="d-msg" aria-live="polite"></div>
+    <ol class="d-tries" id="d-tries" aria-label="Попытки"></ol>
 
     <div class="d-end" id="d-end">
       <div class="reveal show">
@@ -210,9 +209,9 @@
 <dialog class="help" id="help" aria-labelledby="help-title">
   <h2 id="help-title">Как играть</h2>
   <h3>Песня дня</h3>
-  <p>Одна песня на всех, новая каждый день. Сначала звучит 1 секунда. После ошибки или пропуска отрывок становится длиннее. Всего 6 попыток.</p>
+  <p>Одна песня на всех, новая каждый день. Сначала звучит 1&nbsp;секунда. После ошибки или пропуска отрывок становится длиннее. Всего 6 попыток.</p>
   <h3>Классика и игра по артисту</h3>
-  <p>10 раундов, в каждом 4 варианта и 10 секунд. Чем быстрее верный ответ, тем больше очков. Несколько верных подряд дают бонус.</p>
+  <p>10 раундов, в каждом 4 варианта и 10&nbsp;секунд. Чем быстрее верный ответ, тем больше очков. Несколько верных подряд дают бонус.</p>
   <p class="keys">На компьютере отвечайте клавишами <span style="white-space:nowrap">1–4</span>, дальше — Enter.</p>
   <button class="btn block" id="help-ok">Понятно</button>
 </dialog>

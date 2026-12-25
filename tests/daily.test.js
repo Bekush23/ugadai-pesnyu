@@ -1,12 +1,13 @@
 /* Тесты ежедневного режима: выбор песни по дате, проверка ответа, попытки, статистика */
 import { test, assert, assertEqual } from "./harness.js";
 import {
-  STAGES, utcDay, dayNumber, dailyIndex, msUntilNextDay, formatCountdown,
+  isKnownSong, enterChoice, STAGES, utcDay, dayNumber, dailyIndex, msUntilNextDay, formatCountdown,
   normalizeTitle, levenshtein, checkGuess, parseGuess,
   newDailyState, applyGuess, currentStage, alreadyTried, shareText,
   emptyStats, updateStats, visibleStreak, winRate
 } from "../js/daily.js";
 import { DAILY_SONGS } from "../js/daily-songs.js";
+import { songSuggestions, findSuggestions } from "../js/catalog.js";
 
 const at = iso => new Date(iso);
 const track = (artist, title) => ({ artist, title });
@@ -180,4 +181,39 @@ test("Статистика: сыграно, победы, серия, распр
   assertEqual(visibleStreak(st, 15), 1, "завтра серия ещё жива");
   assertEqual(visibleStreak(st, 16), 0, "пропустили день — серия прервалась");
   assertEqual(updateStats(st, newDailyState(20)), st, "незаконченный день не считается");
+});
+
+/* ---- Ответ только из списка песен ---- */
+test("isKnownSong: песня из списка принимается, в том числе с опечаткой", () => {
+  const { items } = songSuggestions();
+  for (const t of ["Queen — Bohemian Rhapsody", "bohemian rhapsody", "Bohemain Rapsody", "queen - bohemian rhapsody", "  Skyfall "]) {
+    assert(isKnownSong(t, items), t);
+  }
+});
+
+test("isKnownSong: случайный текст и песня не из списка не принимаются", () => {
+  const { items } = songSuggestions();
+  for (const t of ["", "   ", "абракадабра", "asdfghjkl", "Queen", "Queen — Asdfghjkl", "Nirvana — Bohemian Rhapsody", "Sky"]) {
+    assert(!isKnownSong(t, items), JSON.stringify(t));
+  }
+});
+
+test("isKnownSong: верный ответ принимается, даже если в iTunes песня названа иначе", () => {
+  const today = track("Someone New", "Zzyzx Road Song");
+  assert(!isKnownSong("Zzyzx Road Song", songSuggestions().items));
+  assert(isKnownSong("Zzyzx Road Song", songSuggestions().items, today));
+});
+
+test("Каждая подсказка и каждая песня дня принимается как ответ", () => {
+  const { items } = songSuggestions();
+  for (const s of items) assert(isKnownSong(s.label, items), s.label);
+  for (const [, artist, title] of DAILY_SONGS) assert(isKnownSong(`${artist} — ${title}`, items), title);
+});
+
+test("Enter при открытом списке берёт первую подсказку, если ничего не выбрано", () => {
+  assertEqual(enterChoice(8, -1), 0, "ничего не выбрано");
+  assertEqual(enterChoice(8, 3), 3, "выбрана стрелками");
+  assertEqual(enterChoice(0, -1), -1, "список пуст — выбирать нечего");
+  const list = findSuggestions("bohemian");
+  assertEqual(list[enterChoice(list.length, -1)], "Queen — Bohemian Rhapsody");
 });
