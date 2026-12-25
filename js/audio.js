@@ -22,6 +22,8 @@ export async function canSetVolume() {
   await new Promise(r => setTimeout(r, 100));
   return probe.volume === 0.5;
 }
+/* Загружено ли в плеер именно это превью */
+export const isLoaded = url => player.src === url && player.readyState >= 1;
 export const position = () => player.currentTime;
 
 /* ---- Состояние воспроизведения: реально ли сейчас звучит музыка ----

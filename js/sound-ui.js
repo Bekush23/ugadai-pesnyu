@@ -1,5 +1,6 @@
 /* Кнопка звука, ползунок громкости и окно «Как играть» */
 import * as audio from "./audio.js";
+import { setClipLevel } from "./clip.js";
 import { loadSettings, saveSettings, loadRecords, loadDaily } from "./storage.js";
 import { isSilent, toggleSound, slideVolume } from "./sound-state.js";
 import { $ } from "./ui.js";
@@ -11,6 +12,7 @@ function apply() {
   audio.setVolume(settings.volume);
   audio.setMuted(settings.muted);
   const silent = isSilent(settings, adjustable);
+  setClipLevel(silent ? 0 : adjustable ? settings.volume : 1);
   $("snd-btn").textContent = silent ? "🔇" : "🔊";
   $("snd-btn").setAttribute("aria-label", silent ? "Включить звук" : "Выключить звук");
   $("snd-vol").value = settings.muted ? 0 : Math.round(settings.volume * 100);

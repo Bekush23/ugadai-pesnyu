@@ -1,4 +1,4 @@
-/* Спектр звука для визуализатора. Только математика: без DOM и Web Audio. */
+/* Расчёты по звуку: спектр для визуализатора, начало слышимой части. Только математика: без DOM и Web Audio. */
 
 export const FFT_SIZE = 2048; // ~46 мс звука при 44,1 кГц
 
@@ -50,4 +50,25 @@ export function bandLevels(samples, rate, sec, bars) {
     out.push(Math.min(1, Math.max(0, (db + tilt + 60) / 50)));
   }
   return out;
+}
+
+/* Два канала → один */
+export function toMono(buf) {
+  const a = buf.getChannelData(0);
+  if (buf.numberOfChannels < 2) return a;
+  const b = buf.getChannelData(1), out = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = (a[i] + b[i]) / 2;
+  return out;
+}
+
+/* С какой секунды запись слышно. Почти все превью начинаются сразу, но у некоторых в начале
+   тишина, и отрывок в 0,1 с был бы пустым. Дальше maxSec не ищем: тихое вступление — часть песни */
+export function audibleStart(samples, rate, maxSec = 1) {
+  const win = Math.round(rate / 100), limit = 0.01; // окно 10 мс, порог −40 дБ
+  for (let from = 0; from + win <= Math.min(samples.length, maxSec * rate); from += win) {
+    let sum = 0;
+    for (let i = from; i < from + win; i++) sum += samples[i] * samples[i];
+    if (Math.sqrt(sum / win) >= limit) return from / rate;
+  }
+  return 0;
 }

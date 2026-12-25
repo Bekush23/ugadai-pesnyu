@@ -1,6 +1,6 @@
 /* Тесты визуализатора, настроек и ссылок на Apple Music */
 import { test, assert, assertEqual } from "./harness.js";
-import { bandLevels, bandHz } from "../js/spectrum.js";
+import { bandLevels, bandHz, audibleStart, toMono } from "../js/spectrum.js";
 import { normalizeSettings } from "../js/storage.js";
 import { isSilent, toggleSound, slideVolume } from "../js/sound-state.js";
 import { appleMusicUrl } from "../js/tracks.js";
@@ -64,4 +64,20 @@ test("Звук на iPhone: сохранённая громкость 0 не п�
   const s = normalizeSettings({ volume: 0 }); // осталось от нерабочего ползунка
   assert(!isSilent(s, false), "музыка играет — значок не перечёркнут");
   assert(toggleSound(s, false).muted, "первое же нажатие выключает звук");
+});
+
+test("Начало звука: тишина пропускается, громкое начало — нет", () => {
+  assertEqual(audibleStart(tone(440), RATE), 0);
+  const late = new Float32Array(RATE); late.set(tone(440).subarray(0, RATE / 2), RATE / 4);
+  const at = audibleStart(late, RATE);
+  assert(at > 0.23 && at <= 0.25, "нашли " + at);
+  assertEqual(audibleStart(new Float32Array(RATE * 2), RATE), 0, "сплошная тишина — играем с начала");
+  const far = new Float32Array(RATE * 3); far.set(tone(440), RATE * 2);
+  assertEqual(audibleStart(far, RATE), 0, "дальше секунды не ищем");
+});
+
+test("toMono: среднее двух каналов", () => {
+  const ch = [Float32Array.of(1, 0), Float32Array.of(0, 0.5)];
+  assertEqual([...toMono({ numberOfChannels: 2, getChannelData: i => ch[i] })], [0.5, 0.25]);
+  assertEqual([...toMono({ numberOfChannels: 1, getChannelData: i => ch[i] })], [1, 0]);
 });
