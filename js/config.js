@@ -10,3 +10,5 @@ export const MIN_ARTIST_POOL = 6; // минимум песен для игры �
 export const GUESS_STEPS = [0.1, 0.5, 2, 8, 15];
 // Сколько последних дней показывать в полосе «Прошлые дни»
 export const PAST_DAYS = 10;
+// «Без лимита»: среди стольких песен подряд исполнители не повторяются
+export const FREE_ARTIST_GAP = 10;

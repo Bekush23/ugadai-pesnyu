@@ -77,6 +77,10 @@
       <div class="chip" id="g-left"></div>
     </div>
     <nav class="g-tabs" id="g-tabs" aria-label="Жанры"></nav>
+    <div class="g-mode" role="group" aria-label="Режим">
+      <button id="g-mode-day">Песня дня</button>
+      <button id="g-mode-free">Без лимита</button>
+    </div>
 
     <div class="stage d-stage">
       <div class="g-bar" id="g-bar" aria-hidden="true"></div>
@@ -101,7 +105,7 @@
     </form>
     <button class="btn block" id="g-result" hidden>Показать результат</button>
     <ol class="d-tries" id="g-tries" aria-label="Попытки"></ol>
-    <div class="d-next">Новые песни через <b id="g-countdown">--:--:--</b></div>
+    <div class="d-next" id="g-next">Новые песни через <b id="g-countdown">--:--:--</b></div>
     <div class="g-past" id="g-past">
       <div class="g-past-top">
         <h2 class="section">Прошлые дни</h2>
@@ -230,7 +234,7 @@
     <button class="btn ghost block" id="ge-share">Поделиться</button>
     <div class="d-copied" id="ge-copied" aria-live="polite"></div>
     <button class="btn block" id="ge-next"></button>
-    <p id="ge-all" hidden>Все жанры на сегодня сыграны. Завтра будут новые песни.</p>
+    <p id="ge-all" hidden>Все жанры на сегодня сыграны, новые песни завтра. А пока можно играть без лимита.</p>
   </div>
 </dialog>
 

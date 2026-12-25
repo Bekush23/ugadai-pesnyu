@@ -3,6 +3,7 @@
 import { loadDaily, loadGuess, saveGuess } from "./storage.js";
 import { utcDay } from "./days.js";
 import { genreById, songOfDay } from "./genres.js";
+import { remember } from "./unlimited.js";
 import { rollGenre, migrateDaily, countDay, countFree } from "./stats.js";
 
 /* { жанр: данные }. Первый запуск новой версии — переносим прежнюю «Песню дня» в «Хиты».
@@ -16,7 +17,7 @@ function loadAll() {
 }
 const write = (id, data) => saveGuess({ ...loadAll(), [id]: data });
 
-/* Данные жанра на сегодня: { stats, today, days, free } */
+/* Данные жанра на сегодня: { stats, today, days, free, freeNow, recent } */
 export const genreData = (id, day = utcDay()) => rollGenre(loadAll()[id], day);
 
 /* Сохранить песню дня; закончена — один раз попадёт в статистику */
@@ -38,10 +39,15 @@ export function saveArchive(id, state) {
   return next;
 }
 
-/* Учесть законченную песню «Без лимита» */
-export function saveFree(id, state) {
+/* «Без лимита»: новая песня началась */
+export function startFree(id, song, state) {
   const data = genreData(id);
-  const next = { ...data, free: countFree(data.free, state) };
+  write(id, { ...data, freeNow: { song, state }, recent: remember(genreById(id).songs, data.recent, song.id) });
+}
+/* Попытка в «Без лимита». Законченная песня попадает в свою статистику, начатую можно продолжить */
+export function saveFree(id, song, state) {
+  const data = genreData(id);
+  const next = { ...data, free: countFree(data.free, state), freeNow: state.done ? null : { song, state } };
   write(id, next);
   return next;
 }

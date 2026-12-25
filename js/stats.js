@@ -1,10 +1,11 @@
 /* Статистика угадывания по попыткам и перенос данных прежней «Песни дня».
    Только данные: без DOM и localStorage.
-   Данные жанра: { stats, today, days, free }
+   Данные жанра: { stats, today, days, free, freeNow, recent }
      stats — статистика песен дня, today — сегодняшнее состояние,
      days  — прошедшие дни { номер: { ...состояние, live } }; live: true — сыгран вовремя
              и учтён в stats, false — сыгран из архива (в stats и серию не идёт),
-     free  — статистика режима «Без лимита». */
+     free  — статистика режима «Без лимита», freeNow — его начатая песня { song, state } или null,
+     recent — номера песен, которые в нём недавно звучали. */
 import { GUESS_STEPS } from "./config.js";
 import { newGuessState, judge } from "./guess.js";
 
@@ -59,11 +60,12 @@ export function archiveStats(days) {
 export function rollGenre(data, day) {
   let stats = fitStats(data?.stats);
   const days = { ...(data?.days || {}) }, free = fitStats(data?.free), saved = data?.today;
+  const rest = { days, free, freeNow: data?.freeNow || null, recent: data?.recent || [] };
   // Подстраховка: день закончен, но в статистику не попал (например, закрыли вкладку)
   if (saved?.done) stats = countDay(stats, saved);
-  if (saved?.day === day) return { stats, today: saved, days, free };
+  if (saved?.day === day) return { stats, today: saved, ...rest };
   if (saved?.guesses?.length && saved.day < day && !days[saved.day]) days[saved.day] = { ...saved, live: saved.done };
-  return { stats, today: newGuessState(day), days, free };
+  return { stats, today: newGuessState(day), ...rest };
 }
 
 /* ---- Перенос прежней «Песни дня» (6 попыток, ответ текстом) во вкладку «Хиты» ---- */

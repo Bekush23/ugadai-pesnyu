@@ -2,7 +2,7 @@
 import { test, assert, assertEqual } from "./harness.js";
 import { visibleStreak, winRate, emptyStats, countDay, countFree, averageTries, archiveStats, rollGenre, fitDist, migrateDaily } from "../js/stats.js";
 import { newGuessState, applyTry } from "../js/guess.js";
-import { genreData, saveToday, saveArchive, saveFree } from "../js/guess-store.js";
+import { genreData, saveToday, saveArchive, saveFree, startFree } from "../js/guess-store.js";
 import { genreById, songOfDay } from "../js/genres.js";
 import * as old from "../js/days.js";
 
@@ -125,10 +125,16 @@ test("Хранилище: архив и «Без лимита» не трога�
     const today = old.utcDay();
     saveToday("pop", game(today, 1));
     const before = genreData("pop").stats;
-    saveArchive("pop", game(today - 1, 3)); saveFree("pop", game(null, 4));
+    saveArchive("pop", game(today - 1, 3)); saveFree("pop", { id: 1, artist: "A", title: "B" }, game(null, 4));
     const d = genreData("pop");
     assertEqual(d.stats, before);
     assertEqual([archiveStats(d.days).played, d.free.played, d.today.won], [1, 1, true]);
+    // «Без лимита»: начатая песня хранится, законченная — уже только в статистике
+    const song = genreById("pop").songs[3];
+    startFree("pop", song, newGuessState());
+    assertEqual([genreData("pop").freeNow.song.id, genreData("pop").recent], [song.id, [song.id]]);
+    saveFree("pop", song, game(null, 5, false));
+    assertEqual([genreData("pop").freeNow, genreData("pop").free.played, genreData("pop").stats.played], [null, 2, 1]);
   });
 });
 

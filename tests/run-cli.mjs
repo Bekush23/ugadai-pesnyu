@@ -9,6 +9,7 @@ import "./polish.test.js";
 import "./records.test.js";
 import "./guess.test.js";
 import "./stats.test.js";
+import "./unlimited.test.js";
 
 const out = globalThis.print || globalThis.console.log;
 const results = await run();

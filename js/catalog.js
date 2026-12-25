@@ -2,6 +2,7 @@
 import { CATS } from "./categories.js";
 import { GENRES, songOfDay } from "./genres.js";
 import { songIndex } from "./search.js";
+import { pickFree } from "./unlimited.js";
 import { PER_ARTIST, MIN_ARTIST_POOL } from "./config.js";
 import { itunes } from "./itunes.js";
 import { cacheGet, cacheSet } from "./storage.js";
@@ -115,6 +116,41 @@ export async function loadGenreTrack(genre, day, { onRetry } = {}) {
   }
   if (!result) throw new Error("no-song");
   return result;
+}
+
+const FREE_BATCH = 10; // столько песен «Без лимита» узнаём у iTunes за один запрос
+const freeTracks = new Map(); // номер песни → track или null, если её нет в iTunes
+
+/* Песня «Без лимита» → { track, answer }. song — продолжить начатую, иначе случайная новая */
+export async function loadFreeTrack(genre, { song = null, recent = [], today }, { onRetry } = {}) {
+  const lookup = async songs => {
+    const need = songs.filter(s => !freeTracks.has(s.id));
+    if (!need.length) return;
+    const found = await lookupIds(need.map(s => s.id), { onRetry });
+    for (const s of need) freeTracks.set(s.id, found.get(s.id)?.previewUrl ? toTrack(found.get(s.id), genre.id) : null);
+  };
+  if (song) {
+    await lookup([song]);
+    if (freeTracks.get(song.id)) return { track: freeTracks.get(song.id), answer: song };
+  }
+  const next = seen => {
+    const ids = genre.songs.map(s => s.id);
+    return pickFree(genre.songs, seen, {
+      skip: new Set([today.id, ...ids.filter(id => freeTracks.get(id) === null)]),
+      ready: new Set(ids.filter(id => freeTracks.get(id)))
+    });
+  };
+  for (let tries = 0; tries < 3; tries++) {
+    const answer = next(recent);
+    if (!answer) break;
+    if (!freeTracks.has(answer.id)) {
+      // Заодно спрашиваем про случайные песни на потом: у iTunes лимит запросов
+      const spare = shuffle(genre.songs.filter(s => !freeTracks.has(s.id) && s.id !== answer.id));
+      await lookup([answer, ...spare.slice(0, FREE_BATCH - 1)]);
+    }
+    if (freeTracks.get(answer.id)) return { track: freeTracks.get(answer.id), answer };
+  }
+  throw new Error("no-song");
 }
 
 /* Все песни игры для подсказок */
