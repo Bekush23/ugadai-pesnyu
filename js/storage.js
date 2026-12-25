@@ -68,3 +68,16 @@ export function loadSettings() {
 export function saveSettings(s) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
+
+/* ---- Угадывание по попыткам: { жанр: { stats, today, days, free } } или null, если ещё не играли ---- */
+const GUESS_KEY = "ugadai-pesnyu-guess-v1";
+
+export function loadGuess() {
+  try {
+    const v = JSON.parse(localStorage.getItem(GUESS_KEY));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  } catch { return null; }
+}
+export function saveGuess(data) {
+  try { localStorage.setItem(GUESS_KEY, JSON.stringify(data)); } catch {}
+}

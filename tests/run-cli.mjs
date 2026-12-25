@@ -8,6 +8,7 @@ import "./daily.test.js";
 import "./polish.test.js";
 import "./archive.test.js";
 import "./guess.test.js";
+import "./stats.test.js";
 
 const out = globalThis.print || globalThis.console.log;
 const results = await run();
