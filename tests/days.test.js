@@ -49,6 +49,13 @@ test("Подсказки: опечатки прощаются", () => {
   assertEqual(first("skyfal"), "Skyfall — Adele");
 });
 
+test("Подсказки: «Легенды» находятся, дефисы и точки писать не обязательно", () => {
+  for (const q of ["aha take on me", "a-ha take", "take on me"]) assertEqual(first(q), "Take On Me — a-ha", q);
+  assert(findSongs(allSongs(), "aha").every(s => s.artist === "a-ha"), "по «aha» — только a-ha");
+  assertEqual(first("cheri lady"), "Cheri, Cheri Lady — Modern Talking");
+  assertEqual(first("rasputin"), "Rasputin — Boney M.");
+});
+
 test("Подсказки: пусто для случайного текста, кириллицы и пустой строки", () => {
   for (const q of ["", "   ", "zzzqqq", "привет"]) assertEqual(findSongs(allSongs(), q), [], JSON.stringify(q));
   assert(findSongs(allSongs(), "a").length <= 8);

@@ -3,6 +3,7 @@ import { test, assert, assertEqual } from "./harness.js";
 import { CATS } from "../js/categories.js";
 import { ROUNDS } from "../js/config.js";
 import { parseArtists } from "../js/tracks.js";
+import { sameSong } from "../js/guess.js";
 
 test("Категории: у каждого трека есть номер, исполнитель и название", () => {
   for (const [id, cat] of Object.entries(CATS)) {
@@ -35,4 +36,24 @@ test(`Категории: хватает разных исполнителей �
     const artists = new Set(cat.tracks.map(t => parseArtists(t[1])[0]));
     assert(artists.size >= ROUNDS + 3, `${id}: всего ${artists.size} исполнителей — нужно хотя бы ${ROUNDS + 3}`);
   }
+});
+
+test("Категории: внутри категории нет одной и той же песни под разными номерами", () => {
+  for (const [id, cat] of Object.entries(CATS)) {
+    cat.tracks.forEach((a, i) => cat.tracks.slice(i + 1).forEach(b =>
+      assert(!sameSong({ artist: a[1], title: a[2] }, { artist: b[1], title: b[2] }), `${id}: ${a[1]} — ${a[2]} и ${b[2]}`)));
+  }
+});
+
+test("Легендарные песни: обязательные исполнители на месте, у каждого 2–4 песни, с «Роком» не пересекаются", () => {
+  const byArtist = new Map();
+  for (const [, artist, title] of CATS.legends.tracks) {
+    byArtist.set(artist, (byArtist.get(artist) || 0) + 1);
+    assert(!CATS.rock.tracks.some(r => sameSong({ artist: r[1], title: r[2] }, { artist, title })), `есть и в «Роке»: ${artist} — ${title}`);
+  }
+  for (const a of ["Queen", "The Beatles", "Michael Jackson", "Frank Sinatra", "Alphaville", "a-ha", "Modern Talking", "Scorpions", "Boney M.", "Roxette"]) {
+    assert(byArtist.has(a), "нет исполнителя " + a);
+  }
+  for (const [a, n] of byArtist) assert(n >= 2 && n <= 4, `${a}: ${n}`);
+  assert(!CATS.movies, "«Саундтреки» заменены");
 });

@@ -3,6 +3,9 @@
    Bohemian Rhapsody. */
 import { norm, normalizeArtist, normalizeTitle } from "./tracks.js";
 
+/* Слова с дефисом и точками ещё и слитно: a-ha находится по «aha», T.V. — по «tv» */
+const joined = text => text.split(/\s+/).filter(w => /[\p{L}\d][-.][\p{L}\d]/u.test(w)).map(w => " " + norm(w.replace(/[-.]/g, ""))).join("");
+
 /* Список песен без повторов → [{ artist, title, hay }] по алфавиту */
 export function songIndex(songs) {
   const seen = new Set(), items = [];
@@ -10,7 +13,7 @@ export function songIndex(songs) {
     const key = normalizeTitle(title) + "|" + normalizeArtist(artist);
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push({ artist, title, hay: norm(title + " " + artist) });
+    items.push({ artist, title, hay: norm(title + " " + artist) + joined(title + " " + artist) });
   }
   return items.sort((a, b) => a.title.localeCompare(b.title));
 }
@@ -47,6 +50,15 @@ const fuzzyStart = (q, word) => {
 /* Подсказки: все слова запроса есть в «название исполнитель». Сначала то, что начинается
    с запроса, потом совпадения с начала слова, потом остальные. Точных нет — ищем с опечатками */
 export function findSongs(index, query, limit = 8) {
+  // Слово с дефисом сначала ищем слитно: «a-ha» как «a» и «ha» нашлось бы в половине песен
+  const solid = query.replace(/([\p{L}\d])[-.](?=[\p{L}\d])/gu, "$1");
+  if (solid !== query) {
+    const found = find(index, solid, limit);
+    if (found.length) return found;
+  }
+  return find(index, query, limit);
+}
+function find(index, query, limit) {
   const words = norm(query).split(" ").filter(Boolean);
   if (!words.length) return [];
   const q = words.join(" ");
