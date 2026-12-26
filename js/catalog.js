@@ -44,7 +44,8 @@ const ownTrack = (r, cat, id, { artist, title }) =>
    а в консоль выведется подсказка запустить tools/check-tracks.html */
 export async function buildCategoryPool(catId, { onProgress, onRetry } = {}) {
   const cat = CATS[catId];
-  const ck = "cat:" + catId;
+  // В ключе — число треков: список пополнили, и старый кэш (без новых песен и годов) не подходит
+  const ck = `cat:${catId}:${cat.tracks.length}`;
   let list = cacheGet(ck);
   if (!list) {
     const found = await lookupIds(cat.tracks.map(t => t[0]), { country: storeOf(cat), onRetry });

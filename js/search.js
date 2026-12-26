@@ -70,7 +70,9 @@ function find(index, query, limit) {
   const heard = (it, a) => !!a.sound && it[a.other].some(s => s.startsWith(a.sound));
   const rank = it => it.hay.startsWith(q) ? 0 : (" " + it.hay).includes(" " + q) ? 1
     : (" " + it.hay).includes(" " + words[0]) || heard(it, asked[0]) ? 2 : 3;
-  let found = index.filter(it => asked.every(a => it.hay.includes(a.w) || heard(it, a)));
+  // Короткое слово — только с начала слова: «aha» не должно находить «Graham»
+  const has = (it, w) => w.length <= 3 ? (" " + it.hay).includes(" " + w) : it.hay.includes(w);
+  let found = index.filter(it => asked.every(a => has(it, a.w) || heard(it, a)));
   if (!found.length) {
     found = index.filter(it => {
       const hw = it.hay.split(" ");

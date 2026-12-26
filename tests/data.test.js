@@ -83,3 +83,18 @@ test("Русские хиты: расписание готово, звучат �
   assert(SCHEDULES.russian.every(id => ids.includes(id)), "в расписании чужой номер");
   assertEqual(new Set(SCHEDULES.russian).size, ids.length, "звучат все песни");
 });
+
+test("Категории: у каждой песни есть год оригинала — по нему подбираются похожие варианты", () => {
+  for (const [id, cat] of Object.entries(CATS)) {
+    for (const [tid, artist, title, year] of cat.tracks) {
+      assert(Number.isInteger(year) && year >= 1950 && year <= 2026, `${id}: год ${year} у «${title}» (${artist}, ${tid})`);
+    }
+  }
+});
+
+test("Зарубежные категории: 40–60 исполнителей — меньше повторов", () => {
+  for (const id of ["pop", "y2000", "y2010", "rock", "hiphop", "legends"]) {
+    const artists = new Set(CATS[id].tracks.map(t => parseArtists(t[1])[0]));
+    assert(artists.size >= 40 && artists.size <= 60, `${id}: ${artists.size} исполнителей`);
+  }
+});
