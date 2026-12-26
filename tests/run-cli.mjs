@@ -13,6 +13,7 @@ import "./unlimited.test.js";
 import "./cyrillic.test.js";
 import "./played.test.js";
 import "./levels.test.js";
+import "./survival.test.js";
 
 const out = globalThis.print || globalThis.console.log;
 const results = await run();

@@ -3,8 +3,14 @@ import { CATS } from "./categories.js";
 import { CLIP_SEC, MIN_POOL, MIN_ARTIST_POOL } from "./config.js";
 import { buildCategoryPool, buildArtistPool } from "./catalog.js";
 import { ItunesError } from "./itunes.js";
-import { loadRecords, saveRecords, loadPlayed, savePlayed } from "./storage.js";
+import { loadRecords, saveRecords, loadPlayed, savePlayed, loadClassic, saveClassic } from "./storage.js";
 import { beginGame, rememberRound } from "./played.js";
+import { LEVEL_IDS, clipStart } from "./levels.js";
+import { createSurvival, isSurvival, survivalClip, loseLifeIf, nextSurvivalRound, survivedRounds, applySurvivalRecord, shareSurvivalText } from "./survival.js";
+import { unlockClip, loadSound, playSound, stopSound } from "./clip.js";
+import { createSongInput } from "./song-input.js";
+import { songIndex } from "./search.js";
+import { sharesArtist } from "./tracks.js";
 import * as audio from "./audio.js";
 import * as ui from "./ui.js";
 import { loadVisual, startVisual, stopVisual } from "./visualizer.js";
@@ -14,7 +20,7 @@ import { initInstall } from "./install.js";
 import { openGuess, openMix, renderGuessCard } from "./guess-ui.js";
 import {
   createGame, startRound, submitAnswer, replaceCurrent, nextRound,
-  isArtistMode, isLastRound, averageTime, applyRecord, recordKey, shareClassicText
+  isArtistMode, isLastRound, averageTime, applyRecord, recordKey, shareClassicText, levelSuffix
 } from "./game.js";
 
 const { $ } = ui;
@@ -26,17 +32,24 @@ const round = {
   token: 0,          // растёт при каждом новом раунде: старые асинхронные операции видят, что устарели
   raf: 0,            // id requestAnimationFrame таймера
   answerable: false, // можно ли сейчас отвечать
-  // Часы раунда идут, только пока музыка реально звучит:
+  web: false,        // отрывок играет Web Audio (средний уровень и выше, «Выживание»)
+  window: CLIP_SEC,  // сколько секунд даётся на ответ
+  // Лёгкий уровень (<audio>): часы раунда идут, только пока музыка реально звучит:
   acc: 0,            // сколько секунд уже прозвучало до последней паузы
-  since: null        // когда звук последний раз пошёл (performance.now) или null, если стоит
+  since: null,       // когда звук последний раз пошёл (performance.now) или null, если стоит
+  // Web Audio: отрывок длится clip секунд с секунды start превью, а часы идут с его начала
+  sound: null, start: 0, clip: 0, t0: 0, playing: false
 };
+let classic = loadClassic(LEVEL_IDS); // что выбрано на главном экране: режим и уровень
 
-/* Сколько секунд отрывка прозвучало */
-const elapsed = (now = performance.now()) => round.acc + (round.since == null ? 0 : (now - round.since) / 1000);
+/* Сколько секунд прошло с начала раунда */
+const elapsed = (now = performance.now()) => round.web
+  ? (round.t0 ? (now - round.t0) / 1000 : 0)
+  : round.acc + (round.since == null ? 0 : (now - round.since) / 1000);
 
 /* Звук пошёл или встал (подвисание сети) — запускаем или ставим на паузу часы */
 audio.onPlaybackChange(playing => {
-  if (!round.answerable) return;
+  if (!round.answerable || round.web) return;
   const now = performance.now();
   if (playing && round.since == null) {
     round.since = now;
@@ -59,11 +72,20 @@ function itunesMessage(e, forSearch) {
 }
 const showRetry = (sec, attempt) => ui.loadingNote(`iTunes не ответил — пробуем ещё раз через ${sec}\u00a0с (попытка ${attempt} из 3)…`);
 
-const modeLabel = () => isArtistMode(game) ? "Артист: " + game.label : game.label;
+/* Подпись партии: «Рок», «Рок · Средний», «Артист: Queen», «Выживание · Рок» */
+const modeLabel = () => {
+  if (isSurvival(game)) return "Выживание · " + game.label;
+  const base = isArtistMode(game) ? "Артист: " + game.label : game.label;
+  return game.level.id === "easy" ? base : `${base} · ${game.level.name}`;
+};
 
+function renderHome() {
+  ui.renderHome(CATS, loadRecords(), id => startGame(classic.mode === "survival" ? { type: "survival", id } : { type: "cat", id }),
+    classic, next => { classic = next; saveClassic(classic); renderHome(); });
+}
 function goHome() {
   renderGuessCard();
-  ui.renderHome(CATS, loadRecords(), id => startGame({ type: "cat", id }));
+  renderHome();
   ui.show("scr-home");
 }
 
@@ -71,10 +93,11 @@ function goHome() {
 async function startGame(mode) {
   ui.homeError("");
   audio.unlockAudio();
+  unlockClip(); // в обработчике нажатия: иначе iPhone не разрешит звук Web Audio
   ui.showLoading();
   let pool, label;
   try {
-    if (mode.type === "cat") {
+    if (mode.type === "cat" || mode.type === "survival") {
       label = CATS[mode.id].name;
       pool = await buildCategoryPool(mode.id, { onProgress: ui.loadingProgress, onRetry: showRetry });
       if (pool.length < MIN_POOL) throw new Error("few");
@@ -99,8 +122,12 @@ async function startGame(mode) {
 
   // Память о сыгранном — только для категорий: у артиста песен мало, повторы там неизбежны
   let memory = null;
-  if (mode.type === "cat") { memory = beginGame(loadPlayed(mode.id)); savePlayed(mode.id, memory); }
-  game = createGame({ mode, label, recKey: recordKey(mode, label), pool, memory });
+  if (mode.type !== "artist") { memory = beginGame(loadPlayed(mode.id)); savePlayed(mode.id, memory); }
+  const level = mode.level || classic.level;
+  game = mode.type === "survival"
+    ? createSurvival({ catId: mode.id, label, pool, memory })
+    : createGame({ mode: { ...mode, level }, label, recKey: recordKey(mode, label, level), pool, memory, level });
+  answerIndex = null;
   ui.setCategoryLabel(modeLabel());
   ui.show("scr-game");
   playRound();
@@ -111,10 +138,18 @@ async function playRound() {
   const token = ++round.token;
   cancelAnimationFrame(round.raf);
   round.answerable = false; // пока не заиграло — ответить нельзя
+  stopSound();
 
   const { track, options } = startRound(game);
-  ui.renderHud(game);
-  ui.renderRound(options, !isArtistMode(game), answer);
+  field.reset();
+  round.window = game.level.answer;
+  round.web = isSurvival(game) || game.level.id !== "easy";
+  round.clip = isSurvival(game) ? survivalClip(game.round) : game.level.clip;
+  ui.renderHud(game, round.clip);
+  // На кнопках только названия: в игре по артисту и когда все варианты — песни одного исполнителя
+  const oneArtist = options.length > 0 && options.every(o => sharesArtist(o, track));
+  ui.renderRound(options, !isArtistMode(game) && !oneArtist, answer, round.window);
+  if (round.web) return playWebRound(token, track);
 
   try {
     await audio.loadClip(track.preview);
@@ -139,6 +174,56 @@ async function playRound() {
   }
 }
 
+/* Средний уровень и выше: точный отрывок через Web Audio со случайного места превью */
+async function playWebRound(token, track) {
+  let sound;
+  try { sound = await loadSound(track.preview); }
+  catch { if (token === round.token) handleBroken(); return; }
+  if (token !== round.token) return;
+  const length = sound.buffer ? sound.buffer.duration : 30;
+  Object.assign(round, { sound, start: clipStart(length, round.clip, true), t0: 0 });
+  loadVisual(track.preview);
+  const next = game.answers[game.round + 1];
+  if (next) loadSound(next.preview).catch(() => {}); // заранее, чтобы следующий раунд начался сразу
+  round.answerable = true;
+  ui.enableOptions();
+  if (!game.current.options.length) field.focus();
+  playWebClip(token);
+  const tick = now => {
+    if (token !== round.token || !round.answerable) return;
+    if (round.t0) {
+      const left = round.window - elapsed(now);
+      ui.setTimer(left);
+      if (left <= 0) { answer(game.current.options.length ? -1 : null); return; }
+    }
+    round.raf = requestAnimationFrame(tick);
+  };
+  round.raf = requestAnimationFrame(tick);
+}
+
+/* Играем отрывок раунда (и повторяем по кнопке «Ещё раз»). Часы стартуют с первым звуком
+   и дальше идут сами, повтор их не сбрасывает */
+async function playWebClip(token) {
+  if (token !== round.token || !round.answerable || round.playing) return;
+  round.playing = true;
+  ui.setReplay(true, true);
+  ui.setPlaying(true);
+  ui.setStageMsg("Что это за песня?");
+  startVisual([...$("eq").children], () => round.start + Math.max(0, elapsed() - (round.replayAt || 0)));
+  round.replayAt = round.t0 ? elapsed() : 0;
+  try {
+    await playSound(round.sound, round.clip, () => { if (!round.t0) round.t0 = performance.now(); }, round.start);
+  } catch {
+    if (token === round.token) ui.setStageMsg("Браузер не дал включить звук — нажмите «Ещё раз»");
+  }
+  if (!round.t0) round.t0 = performance.now(); // звук не пошёл, но время на ответ всё равно идёт
+  round.playing = false;
+  if (token !== round.token || !round.answerable) return;
+  ui.setPlaying(false);
+  stopVisual();
+  ui.setReplay(true, false);
+}
+
 /* Превью не загрузилось — тихо подменяем трек */
 function handleBroken() {
   const r = replaceCurrent(game);
@@ -158,7 +243,7 @@ function beginClip(token) {
   ui.enableOptions();
   const tick = now => {
     if (token !== round.token || !round.answerable) return;
-    const left = CLIP_SEC - elapsed(now);
+    const left = round.window - elapsed(now);
     ui.setTimer(left);
     if (left <= 0) { answer(-1); return; }
     round.raf = requestAnimationFrame(tick);
@@ -166,34 +251,40 @@ function beginClip(token) {
   round.raf = requestAnimationFrame(tick);
 }
 
-/* choice — номер варианта или -1 (время вышло) */
+/* choice — номер варианта или -1 (время вышло); на эксперте — песня из подсказок или null */
+let over = false; // «Выживание»: третья ошибка, раундов больше не будет
 function answer(choice) {
   if (!game || !round.answerable) return;
-  const sec = Math.min(CLIP_SEC, elapsed());
+  const sec = Math.min(round.window, elapsed());
   round.answerable = false;
   cancelAnimationFrame(round.raf);
-  audio.fadeOut(); // музыка плавно затихает
+  if (round.web) stopSound();
+  else audio.fadeOut(); // музыка плавно затихает
+  round.playing = false;
   ui.setPlaying(false);
   stopVisual();
   const result = submitAnswer(game, choice, sec);
   // Запоминаем каждый раунд сразу: партию могут бросить на середине
-  if (game.mode.type === "cat") savePlayed(game.mode.id, rememberRound(loadPlayed(game.mode.id), result.track));
-  if (result.ok) ui.bumpStreak();
-  ui.setTimer(CLIP_SEC - sec);
-  ui.renderReveal(result, isLastRound(game));
-  ui.renderHud(game);
+  if (game.mode.type !== "artist") savePlayed(game.mode.id, rememberRound(loadPlayed(game.mode.id), result.track));
+  over = isSurvival(game) ? loseLifeIf(game, result) : isLastRound(game);
+  if (result.ok && !isSurvival(game)) ui.bumpStreak();
+  ui.setTimer(round.window - sec);
+  ui.renderReveal(result, over);
+  ui.renderHud(game, round.clip);
 }
 
 function goNext() {
   if (!game) return;
-  if (nextRound(game)) playRound();
+  if (isSurvival(game) ? nextSurvivalRound(game) : nextRound(game)) playRound();
   else finish();
 }
 
 function stopRound() {
   round.token++;
   round.answerable = false;
+  round.playing = false;
   cancelAnimationFrame(round.raf);
+  stopSound();
   audio.stop();
   ui.setPlaying(false);
   stopVisual();
@@ -202,7 +293,9 @@ function stopRound() {
 /* ---- Итоги ---- */
 function finish() {
   stopRound();
-  const { records, isNew, prevBest } = applyRecord(loadRecords(), game.recKey, game.score);
+  const { records, isNew, prevBest } = isSurvival(game)
+    ? applySurvivalRecord(loadRecords(), game.mode.id, survivedRounds(game))
+    : applyRecord(loadRecords(), game.recKey, game.score, "all" + levelSuffix(game.level.id));
   saveRecords(records);
   ui.renderResult({ game, label: modeLabel(), isNew, prevBest, avg: averageTime(game) });
   if (isNew) ui.confetti();
@@ -223,15 +316,40 @@ $("rv-next").onclick = goNext;
 $("quit").onclick = () => { stopRound(); game = null; goHome(); };
 $("res-again").onclick = () => { if (game) startGame(game.mode); };
 $("res-share").onclick = async () => {
-  if (game) $("res-copied").textContent = await copyText(shareClassicText(game, modeLabel(), siteUrl()));
+  if (!game) return;
+  const text = isSurvival(game) ? shareSurvivalText(game, game.label, siteUrl()) : shareClassicText(game, modeLabel(), siteUrl());
+  $("res-copied").textContent = await copyText(text);
 };
 $("res-menu").onclick = goHome;
 $("artist-go").onclick = goArtist;
 $("artist-input").addEventListener("keydown", e => { if (e.key === "Enter") goArtist(); });
 
+/* Эксперт: ответ текстом. Подсказки — песни категории или артиста этой партии */
+let answerIndex = null;
+const field = createSongInput(
+  { input: $("x-input"), list: $("x-list"), ac: $("x-ac"), picked: $("x-picked"), pickedSong: $("x-picked-song"), clear: $("x-clear") },
+  {
+    songs: () => answerIndex ??= songIndex(game?.pool || []),
+    say: text => { $("x-msg").textContent = text; },
+    prefix: "xac",
+    onChange(song) { if (song) $("x-action").focus(); }
+  }
+);
+$("x-form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!round.answerable) return;
+  if (!field.picked) {
+    $("x-msg").textContent = field.hasText() ? "Выберите песню из списка подсказок" : "Начните вводить название или исполнителя";
+    field.focus();
+    return;
+  }
+  answer(field.picked);
+});
+$("replay").onclick = () => { unlockClip(); playWebClip(round.token); };
+
 document.addEventListener("keydown", e => {
   if (!ui.isGameScreen() || $("help").open || e.target.type === "text") return;
-  if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
+  if (/^[1-4]$/.test(e.key) && game?.current?.options.length) answer(+e.key - 1);
   // Если фокус на кнопке или ссылке, Enter и пробел нажимают именно её
   else if ((e.key === "Enter" || e.key === " ") && ui.isRevealShown() && !e.target.closest?.("a, button:enabled")) { e.preventDefault(); goNext(); }
 });

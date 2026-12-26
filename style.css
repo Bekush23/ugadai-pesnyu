@@ -147,6 +147,7 @@
   .reveal .verdict{font-weight:900;font-size:20px}
   .reveal .verdict.good{color:var(--good)}
   .reveal .verdict.bad{color:var(--bad)}
+  .reveal .verdict.near{color:var(--yellow)}
   .reveal .pts{font-weight:900;color:var(--yellow);font-size:15px;margin-top:2px}
   .reveal .song{font-weight:800;margin-top:6px;line-height:1.2}
   .reveal .art{color:var(--muted);font-size:14px}
@@ -399,3 +400,17 @@
   .help-rows b{color:var(--muted)}
   #help-title:focus{outline:none}
   .help-rows .good{color:var(--good)} .help-rows .near{color:var(--yellow)} .help-rows .bad{color:#ff8b96}
+
+  /* Классика: режим и уровень на главном экране */
+  .classic-box{margin:0 0 12px}
+  .classic-box .g-mode{margin-bottom:8px}
+  .cl-level button{font-size:13px;padding:0 4px}
+  .cl-level[hidden]{display:none}
+  .cl-desc{margin:2px 4px 0;color:var(--muted);font-size:14px;min-height:20px}
+  /* Короткие отрывки: повторить тот же кусок, таймер при этом идёт */
+  .stage .replay{position:relative;display:block;margin:8px auto 0}
+  .stage .replay[hidden]{display:none}
+  /* Эксперт: поле ответа вместо кнопок */
+  .x-form{margin-top:4px}
+  .x-form[hidden]{display:none}
+  .hud .lives{letter-spacing:.05em}

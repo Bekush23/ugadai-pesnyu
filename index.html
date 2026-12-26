@@ -60,10 +60,15 @@
       <button class="btn block" id="fc-play">Играть</button>
     </div>
 
-    <h2 class="section">Классика: 10 раундов по 10&nbsp;секунд, 4 варианта</h2>
+    <h2 class="section">Классика</h2>
+    <div class="classic-box">
+      <div class="g-mode" id="cl-mode" role="group" aria-label="Режим классики"></div>
+      <div class="g-mode cl-level" id="cl-level" role="group" aria-label="Уровень сложности"></div>
+      <p class="cl-desc" id="cl-desc"></p>
+    </div>
     <div class="cats" id="cats"></div>
 
-    <div class="artist-box">
+    <div class="artist-box" id="artist-box">
       <label for="artist-input">🎧 Или своя игра по артисту</label>
       <div class="row">
         <input type="text" id="artist-input" placeholder="Например, Coldplay" autocomplete="off" enterkeyhint="go">
@@ -159,9 +164,26 @@
       <div class="stage-msg" id="stage-msg">Слушайте…</div>
       <div class="timer" id="timer"><i id="timer-bar"></i></div>
       <div class="time-num" id="time-num">10.0</div>
+      <button class="link-btn replay" id="replay" hidden>▶ Ещё раз</button>
     </div>
 
     <div class="options" id="options"></div>
+
+    <!-- Эксперт: ответ текстом из подсказок, тот же компонент, что в «Песнях дня» -->
+    <form class="d-form x-form" id="x-form" autocomplete="off" hidden>
+      <div class="ac" id="x-ac">
+        <input type="text" id="x-input" placeholder="Название или исполнитель…" enterkeyhint="done" autocorrect="off" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="x-list" aria-label="Найдите песню">
+        <ul class="ac-list" id="x-list" role="listbox" aria-label="Песни"></ul>
+      </div>
+      <div class="g-picked" id="x-picked" hidden>
+        <span aria-hidden="true">♪</span>
+        <span class="g-picked-song" id="x-picked-song"></span>
+        <button type="button" id="x-clear" aria-label="Очистить выбор">✕</button>
+      </div>
+      <div class="d-msg" id="x-msg" aria-live="polite"></div>
+      <button type="submit" class="btn block" id="x-action" disabled>Ответить</button>
+    </form>
 
     <div class="reveal" id="reveal">
       <div class="top">
@@ -186,7 +208,7 @@
     <div class="final">
       <div class="label" id="res-cat">Итог</div>
       <div class="big" id="res-score">0</div>
-      <div class="label">очков</div>
+      <div class="label" id="res-unit">очков</div>
       <div style="height:10px"></div>
       <div class="newrec" id="res-newrec">🏆 Новый рекорд!</div>
       <div style="color:var(--muted);font-size:14px" id="res-best"></div>

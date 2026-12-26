@@ -96,3 +96,18 @@ export function savePlayed(cat, entry) {
     localStorage.setItem(PLAYED_KEY, JSON.stringify(all));
   } catch {}
 }
+
+/* ---- Классика на главном экране: { mode: "rounds" | "survival", level } — см. js/levels.js ---- */
+const CLASSIC_KEY = "ugadai-pesnyu-classic-v1";
+export function normalizeClassic(raw, levelIds) {
+  return {
+    mode: raw?.mode === "survival" ? "survival" : "rounds",
+    level: levelIds.includes(raw?.level) ? raw.level : levelIds[0]
+  };
+}
+export function loadClassic(levelIds) {
+  try { return normalizeClassic(JSON.parse(localStorage.getItem(CLASSIC_KEY)), levelIds); } catch { return normalizeClassic(null, levelIds); }
+}
+export function saveClassic(v) {
+  try { localStorage.setItem(CLASSIC_KEY, JSON.stringify(v)); } catch {}
+}
