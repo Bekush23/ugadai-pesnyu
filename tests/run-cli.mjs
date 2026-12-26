@@ -11,6 +11,7 @@ import "./guess.test.js";
 import "./stats.test.js";
 import "./unlimited.test.js";
 import "./cyrillic.test.js";
+import "./played.test.js";
 
 const out = globalThis.print || globalThis.console.log;
 const results = await run();

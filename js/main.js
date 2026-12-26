@@ -3,7 +3,8 @@ import { CATS } from "./categories.js";
 import { CLIP_SEC, MIN_POOL, MIN_ARTIST_POOL } from "./config.js";
 import { buildCategoryPool, buildArtistPool } from "./catalog.js";
 import { ItunesError } from "./itunes.js";
-import { loadRecords, saveRecords } from "./storage.js";
+import { loadRecords, saveRecords, loadPlayed, savePlayed } from "./storage.js";
+import { beginGame, rememberRound } from "./played.js";
 import * as audio from "./audio.js";
 import * as ui from "./ui.js";
 import { loadVisual, startVisual, stopVisual } from "./visualizer.js";
@@ -96,7 +97,10 @@ async function startGame(mode) {
     return;
   }
 
-  game = createGame({ mode, label, recKey: recordKey(mode, label), pool });
+  // Память о сыгранном — только для категорий: у артиста песен мало, повторы там неизбежны
+  let memory = null;
+  if (mode.type === "cat") { memory = beginGame(loadPlayed(mode.id)); savePlayed(mode.id, memory); }
+  game = createGame({ mode, label, recKey: recordKey(mode, label), pool, memory });
   ui.setCategoryLabel(modeLabel());
   ui.show("scr-game");
   playRound();
@@ -172,6 +176,8 @@ function answer(choice) {
   ui.setPlaying(false);
   stopVisual();
   const result = submitAnswer(game, choice, sec);
+  // Запоминаем каждый раунд сразу: партию могут бросить на середине
+  if (game.mode.type === "cat") savePlayed(game.mode.id, rememberRound(loadPlayed(game.mode.id), result.track));
   if (result.ok) ui.bumpStreak();
   ui.setTimer(CLIP_SEC - sec);
   ui.renderReveal(result, isLastRound(game));

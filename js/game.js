@@ -2,6 +2,7 @@
    Здесь нет DOM, звука и таймеров — только данные. Поэтому это легко тестировать. */
 import { ROUNDS, CLIP_SEC } from "./config.js";
 import { shuffle, artistsOf, sharesArtist, normalizeArtist } from "./tracks.js";
+import { freshPool, songId } from "./played.js";
 
 const defaultWarn = msg => globalThis.console?.warn?.(msg);
 
@@ -17,8 +18,10 @@ function uniqueSongs(tracks) {
    уровень 1 — каждый исполнитель максимум 1 раз, уровень 2 — максимум 2 раза и т.д.
    Так повторы случаются только когда вариантов нет, и как можно реже.
    uniqueArtists: false — режим «по артисту»: там просто n разных песен.
+   avoid — исполнители прошлой партии: их группы идут в конце очереди,
+   то есть звучат, только если других исполнителей не хватает.
    Возвращает { answers, spare } — spare это запас для замены битых превью. */
-export function pickAnswers(pool, n, { uniqueArtists = true, warn = defaultWarn } = {}) {
+export function pickAnswers(pool, n, { uniqueArtists = true, avoid = [], warn = defaultWarn } = {}) {
   const songs = uniqueSongs(shuffle(pool));
   if (!uniqueArtists) return { answers: songs.slice(0, n), spare: songs.slice(n) };
 
@@ -29,7 +32,10 @@ export function pickAnswers(pool, n, { uniqueArtists = true, warn = defaultWarn 
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(t);
   }
-  const order = shuffle([...groups.keys()]);
+  const recent = new Set(avoid);
+  const isRecent = g => groups.get(g).some(t => artistsOf(t).some(a => recent.has(a)));
+  const shuffled = shuffle([...groups.keys()]);
+  const order = [...shuffled.filter(g => !isRecent(g)), ...shuffled.filter(isRecent)];
 
   const used = new Map();   // исполнитель → сколько раз уже был правильным ответом
   const taken = new Set();
@@ -54,9 +60,17 @@ export function pickAnswers(pool, n, { uniqueArtists = true, warn = defaultWarn 
 }
 
 /* Новое состояние игры.
-   mode: { type: "cat", id } или { type: "artist", query } */
-export function createGame({ mode, label, recKey, pool, rounds = ROUNDS, warn }) {
-  const { answers, spare } = pickAnswers(pool, rounds, { uniqueArtists: mode.type !== "artist", warn });
+   mode: { type: "cat", id } или { type: "artist", query }
+   memory — запись памяти о сыгранном (js/played.js): недавние правильные ответы
+   в эту партию не попадают, пока в пуле есть другие; исполнители прошлой партии — в последнюю очередь.
+   Варианты ответа по-прежнему берутся из всего пула. */
+export function createGame({ mode, label, recKey, pool, rounds = ROUNDS, memory = null, warn }) {
+  const fresh = memory ? freshPool(pool, memory, rounds).pool : pool;
+  const picked = pickAnswers(fresh, rounds, { uniqueArtists: mode.type !== "artist", avoid: memory?.last || [], warn });
+  const { answers } = picked;
+  // Запас: сначала свежие песни, потом уже сыгранные — лишь бы раунд не пропал
+  const inFresh = new Set(fresh.map(songId));
+  const spare = [...picked.spare, ...shuffle(pool.filter(t => !inFresh.has(songId(t))))];
   const total = answers.length;
   return {
     mode, label, recKey, pool,

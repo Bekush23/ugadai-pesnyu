@@ -82,3 +82,17 @@ export function loadGuess() {
 export function saveGuess(data) {
   try { localStorage.setItem(GUESS_KEY, JSON.stringify(data)); } catch {}
 }
+
+/* ---- Память о сыгранном в классике: { категория: { keys, last, cur } } — см. js/played.js ---- */
+const PLAYED_KEY = "ugadai-pesnyu-played-v1";
+
+export function loadPlayed(cat) {
+  try { return JSON.parse(localStorage.getItem(PLAYED_KEY))?.[cat] ?? null; } catch { return null; }
+}
+export function savePlayed(cat, entry) {
+  try {
+    const all = JSON.parse(localStorage.getItem(PLAYED_KEY)) || {};
+    all[cat] = entry;
+    localStorage.setItem(PLAYED_KEY, JSON.stringify(all));
+  } catch {}
+}
