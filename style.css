@@ -398,6 +398,8 @@
   .help-rows{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:15px;color:#d9cdee}
   .help-rows li{display:grid;grid-template-columns:24px 1fr}
   .help-rows b{color:var(--muted)}
+  .help-rows.levels li{grid-template-columns:78px 1fr;gap:6px}
+  .help-rows.levels b{color:var(--text)}
   #help-title:focus{outline:none}
   .help-rows .good{color:var(--good)} .help-rows .near{color:var(--yellow)} .help-rows .bad{color:#ff8b96}
 
