@@ -87,19 +87,19 @@ export async function loadClip(url, { randomStart = true } = {}) {
 /* Запуск. Может быть отклонён браузером (автозапуск без нажатия) */
 export const play = () => player.play();
 
-/* Ежедневный режим: играем с начала превью ровно seconds секунд.
-   onProgress(sec) — текущая позиция (идёт по реальному звуку, поэтому подвисание
+/* Запасной путь коротких отрывков: играем seconds секунд с секунды start превью (обычно с начала).
+   onProgress(sec) — сколько прозвучало (идёт по реальному звуку, поэтому подвисание
    сети не «съедает» фрагмент). Возвращает Promise, который завершится по окончании. */
 let segmentRaf = 0;
 let segmentDone = null;
-export function playSegment(seconds, onProgress) {
+export function playSegment(seconds, onProgress, start = 0) {
   stopSegment();
   cancelFade();
-  player.currentTime = 0;
+  player.currentTime = start;
   return new Promise((resolve, reject) => {
     segmentDone = resolve;
     const step = () => {
-      const t = player.currentTime;
+      const t = player.currentTime - start;
       onProgress?.(Math.min(t, seconds));
       if (t >= seconds || player.ended) { player.pause(); onProgress?.(seconds); finishSegment(); return; }
       segmentRaf = requestAnimationFrame(step);

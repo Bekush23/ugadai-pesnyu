@@ -80,17 +80,19 @@ async function ready() {
   return ctx.state === "running";
 }
 
-/* Играем seconds секунд с начала. onProgress(sec) — сколько прозвучало.
-   Promise завершается, когда отрывок кончился или остановлен stopSound() */
-export async function playSound(sound, seconds, onProgress) {
+/* Играем seconds секунд с начала (или с секунды start превью — классика на среднем и выше).
+   onProgress(sec) — сколько прозвучало. Promise завершается, когда отрывок кончился
+   или остановлен stopSound() */
+export async function playSound(sound, seconds, onProgress, start = null) {
   stopSound();
   const me = current = { stop() { me.stopped = true; } };
   const web = !!sound.buffer && await ready();
   if (me.stopped) return;
-  if (!web) return playFallback(me, sound, seconds, onProgress);
+  if (!web) return playFallback(me, sound, seconds, onProgress, start);
 
   const at = ctx.currentTime + 0.02;
-  const { source, seconds: len } = schedule(ctx, master, sound.buffer, { at, from: sound.from, seconds });
+  const from = start == null ? sound.from : Math.min(start, Math.max(0, sound.buffer.duration - seconds));
+  const { source, seconds: len } = schedule(ctx, master, sound.buffer, { at, from, seconds });
   await new Promise(resolve => {
     let raf = 0;
     const step = () => {
@@ -105,11 +107,11 @@ export async function playSound(sound, seconds, onProgress) {
   if (current === me) current = null;
 }
 
-async function playFallback(me, sound, seconds, onProgress) {
+async function playFallback(me, sound, seconds, onProgress, start) {
   if (!audio.isLoaded(sound.url)) await audio.loadClip(sound.url, { randomStart: false });
   if (me.stopped) return;
   me.stop = () => { me.stopped = true; audio.stopSegment(); };
-  await audio.playSegment(Math.min(seconds, audio.duration()), onProgress);
+  await audio.playSegment(Math.min(seconds, audio.duration()), onProgress, start || 0);
   if (current === me) current = null;
 }
 

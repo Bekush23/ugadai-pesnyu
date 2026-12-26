@@ -4,7 +4,7 @@ import { GUESS_STEPS, PAST_DAYS } from "./config.js";
 import { GENRES, MIXES, genreById, songsOfToday } from "./genres.js";
 import { loadMix, saveMix } from "./storage.js";
 import { loadGenreTrack, loadFreeTrack, allSongs } from "./catalog.js";
-import { findSongs, enterChoice } from "./search.js";
+import { createSongInput, songText } from "./song-input.js";
 import { newGuessState, applyTry, openSeconds, isLastTry, alreadyGuessed, actionFor, shareGuessText } from "./guess.js";
 import { genreData, saveToday, saveArchive, startFree, saveFree } from "./guess-store.js";
 import { averageTries, visibleStreak, winRate, archiveStats } from "./stats.js";
@@ -28,7 +28,6 @@ const seconds = n => num(n) + NB + secWord(n);
    archive — день уже прошёл, free — «Без лимита» (day = null),
    mix — «Без лимита» с главного экрана: вместо жанров там кнопки MIXES */
 let G = null;
-let picked = null;     // песня, выбранная из подсказок
 let playing = null;    // "clip" — отрывок на экране, "full" — песня целиком в окне
 let opening = 0;       // растёт при каждом открытии: устаревшая загрузка видит, что её обогнали
 let countdown = 0;
@@ -113,9 +112,7 @@ async function openGenre(id, day = utcDay(), mix = false) {
     if (!same) startFree(id, song.answer, state);
   }
   G = { genre, day, archive, free, mix, state, ...song, sound };
-  picked = null;
-  $("g-input").value = "";
-  closeList();
+  field.reset();
   render();
   show("scr-guess");
   centerTab("g-tabs");
@@ -289,23 +286,13 @@ function renderTries() {
   }
 }
 function span(cls, text) { const s = document.createElement("span"); s.className = cls; s.textContent = text; return s; }
-/* «Название — Исполнитель», исполнитель жирным */
-function songText(song, cls) {
-  const s = span(cls, song.title + (song.artist ? " — " : ""));
-  const b = document.createElement("b");
-  b.textContent = song.artist;
-  s.appendChild(b);
-  return s;
-}
 
 function renderForm() {
-  const { state } = G, action = actionFor(state, picked);
+  const { state } = G, action = actionFor(state, field.picked);
   $("g-form").hidden = state.done;
   $("g-result").hidden = !state.done;
   if (state.done) return;
-  $("g-ac").hidden = !!picked;
-  $("g-picked").hidden = !picked;
-  if (picked) $("g-picked-song").replaceChildren(songText(picked, ""));
+  field.render();
   const b = $("g-action"), n = state.guesses.length;
   b.textContent = action === "answer" ? "Ответить" : action === "giveup" ? "Сдаться"
     : `Пропустить (+${num(GUESS_STEPS[n + 1] - GUESS_STEPS[n])}${NB}с)`;
@@ -335,8 +322,9 @@ function hush() { stopSound(); playing = null; renderPlay(); }
 /* ---- Ответ ---- */
 function submit() {
   if (!G || G.state.done) return;
+  const picked = field.picked;
   if (picked && alreadyGuessed(G.state, picked)) { say("Эта песня уже была — выберите другую"); return; }
-  if (!picked && $("g-input").value.trim()) {
+  if (!picked && field.hasText()) {
     // В поле остался текст: скорее всего, игрок хотел ответить, а не пропустить
     say("Выберите песню из списка подсказок или очистите поле, чтобы пропустить");
     $("g-input").focus();
@@ -346,8 +334,7 @@ function submit() {
   G.state = applyTry(G.state, picked, G.answer);
   if (G.free) saveFree(G.genre.id, G.answer, G.state);
   else (G.archive ? saveArchive : saveToday)(G.genre.id, G.state);
-  picked = null;
-  $("g-input").value = "";
+  field.reset();
   render();
   const last = G.state.guesses[G.state.guesses.length - 1].type;
   if (G.state.done) { say(G.state.won ? "Верно! 🎉" : "Попытки закончились"); openEnd(); return; }
@@ -425,58 +412,20 @@ function startCountdown() {
 }
 
 /* ---- Подсказки ---- */
-let options = [], active = -1;
-function renderList(items) {
-  options = items;
-  active = -1;
-  $("g-list").replaceChildren(...items.map((song, k) => {
-    const li = document.createElement("li");
-    li.id = "ac-" + k;
-    li.setAttribute("role", "option");
-    li.setAttribute("aria-selected", "false");
-    li.appendChild(songText(song, ""));
-    // mousedown не отдаёт фокус; выбор — по click, чтобы список можно было листать пальцем
-    li.addEventListener("mousedown", e => e.preventDefault());
-    li.addEventListener("click", () => pick(song));
-    return li;
-  }));
-  $("g-list").classList.toggle("show", items.length > 0);
-  $("g-input").setAttribute("aria-expanded", String(items.length > 0));
-  $("g-input").removeAttribute("aria-activedescendant");
-}
-const closeList = () => renderList([]);
-function pick(song) {
-  picked = song;
-  closeList();
-  say("");
-  $("g-input").value = "";
-  renderForm();
-  $("g-action").focus(); // следующий Enter отправит ответ, а на телефоне закроется клавиатура
-}
-function unpick() {
-  picked = null;
-  renderForm();
-  $("g-input").focus();
-}
-function moveActive(delta) {
-  if (!options.length) return;
-  active = (active + delta + options.length) % options.length;
-  [...$("g-list").children].forEach((li, k) => li.setAttribute("aria-selected", String(k === active)));
-  const li = $("g-list").children[active];
-  li.scrollIntoView({ block: "nearest" });
-  $("g-input").setAttribute("aria-activedescendant", li.id);
-}
-function onType() {
-  const q = $("g-input").value;
-  renderList(findSongs(allSongs(), q));
-  say(q.trim() && !options.length
-    ? "Такой песни в списке нет — проверьте написание" + (/[а-яё]/i.test(q) ? ". Зарубежные песни пишите латиницей" : "") : "");
-}
+const field = createSongInput(
+  { input: $("g-input"), list: $("g-list"), ac: $("g-ac"), picked: $("g-picked"), pickedSong: $("g-picked-song"), clear: $("g-clear") },
+  {
+    songs: allSongs, say,
+    onChange(song) {
+      renderForm();
+      if (song) $("g-action").focus(); // следующий Enter отправит ответ, а на телефоне закроется клавиатура
+    }
+  }
+);
 
 /* ---- События (один раз при загрузке модуля) ---- */
 $("g-back").onclick = leave;
 $("g-play").onclick = playClip;
-$("g-clear").onclick = unpick;
 $("g-result").onclick = openEnd;
 $("g-form").addEventListener("submit", e => { e.preventDefault(); submit(); });
 $("ge-play").onclick = playFull;
@@ -492,17 +441,3 @@ $("g-mode-free").onclick = () => { if (!G.free) openFree(G.genre.id); };
 $("ge-close").onclick = () => $("g-end").close();
 $("g-end").addEventListener("click", e => { if (e.target === $("g-end")) $("g-end").close(); });
 $("g-end").addEventListener("close", () => { if (G) hush(); });
-$("g-input").addEventListener("input", onType);
-// Закрываем с задержкой, но не если игрок уже вернулся в поле
-$("g-input").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("g-input")) closeList(); }, 100));
-$("g-input").addEventListener("keydown", e => {
-  if (e.key === "ArrowDown") { e.preventDefault(); moveActive(1); }
-  else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
-  else if (e.key === "Escape") closeList();
-  else if (e.key === "Enter") {
-    // Enter в поле только выбирает песню и никогда не тратит попытку
-    e.preventDefault();
-    const k = enterChoice(options.length, active);
-    if (k >= 0) pick(options[k]);
-  }
-});
