@@ -40,6 +40,14 @@ const SCREENS = {
   game: { reset: setClassic("rounds", "easy"), steps: playCat, wait: 5000 },
   reveal: { reset: setClassic("rounds", "easy"), steps: [...playCat, waitFor("#options button:enabled") + ".then(() => { " + click("#options button:enabled") + " })"], wait: 1500 },
   survival: { reset: setClassic("survival", "easy"), steps: playCat, wait: 5000 },
+  // Итоги: «Выживание», три раунда без ответа — время выходит, жизни кончаются (около 40 с)
+  result: { reset: setClassic("survival", "easy"), steps: [...playCat, `(async () => {
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      for (let i = 0; i < 400 && !document.querySelector("#scr-result.active"); i++) {
+        if (document.querySelector("#reveal.show")) { document.getElementById("rv-next").click(); await sleep(500); }
+        await sleep(150);
+      }
+    })()`], full: true },
   expert: { reset: setClassic("rounds", "expert"), steps: playCat, wait: 5000 }
 };
 const names = only === "all" ? Object.keys(SCREENS) : only.split(",");
