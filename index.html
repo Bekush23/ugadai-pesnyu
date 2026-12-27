@@ -26,6 +26,10 @@
 <meta name="apple-mobile-web-app-title" content="Угадай песню">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<!-- Шрифты: Unbounded — заголовки, Onest — текст (оба с кириллицей). Без сети — системный шрифт -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -57,7 +61,7 @@
       <div class="dc-top"><h2 class="fc-title"><span aria-hidden="true">∞</span> Без лимита</h2><span class="dc-status" id="fc-status"></span></div>
       <p class="dc-sub">Случайные песни подряд, сколько захотите</p>
       <div class="g-mode" id="fc-mix" role="group" aria-label="Какие песни"></div>
-      <button class="btn block" id="fc-play">Играть</button>
+      <button class="btn accent block" id="fc-play">Играть</button>
     </div>
 
     <h2 class="section">Классика</h2>
@@ -72,7 +76,7 @@
       <label for="artist-input">🎧 Или своя игра по артисту</label>
       <div class="row">
         <input type="text" id="artist-input" placeholder="Например, Coldplay" autocomplete="off" enterkeyhint="go">
-        <button class="btn" id="artist-go">Играть</button>
+        <button class="btn accent" id="artist-go">Играть</button>
       </div>
       <div class="hint">Имя можно писать по-русски или латиницей.</div>
     </div>
@@ -113,7 +117,7 @@
         <span class="g-picked-song" id="g-picked-song"></span>
         <button type="button" id="g-clear" aria-label="Очистить выбор">✕</button>
       </div>
-      <button type="submit" class="btn block" id="g-action"></button>
+      <button type="submit" class="btn accent block" id="g-action"></button>
     </form>
     <button class="btn block" id="g-result" hidden>Показать результат</button>
     <ol class="d-tries" id="g-tries" aria-label="Попытки"></ol>
@@ -182,7 +186,7 @@
         <button type="button" id="x-clear" aria-label="Очистить выбор">✕</button>
       </div>
       <div class="d-msg" id="x-msg" aria-live="polite"></div>
-      <button type="submit" class="btn block" id="x-action" disabled>Ответить</button>
+      <button type="submit" class="btn accent block" id="x-action" disabled>Ответить</button>
     </form>
 
     <div class="reveal" id="reveal">
@@ -218,7 +222,7 @@
         <div class="stat"><b id="res-avg">—</b><span>ср. время</span></div>
       </div>
       <div class="btns">
-        <button class="btn block" id="res-again">Сыграть ещё</button>
+        <button class="btn accent block" id="res-again">Сыграть ещё</button>
         <button class="btn ghost block" id="res-share">Поделиться результатом</button>
         <div class="d-copied" id="res-copied" aria-live="polite"></div>
         <button class="btn ghost block" id="res-menu">Другая категория</button>

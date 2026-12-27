@@ -253,7 +253,9 @@ export function confetti() {
   if (reducedMotion()) return;
   const box = document.createElement("div");
   box.className = "confetti";
-  const colors = ["#ff2e93", "#8a3dff", "#19e3ff", "#ffd23f", "#2bf28a"];
+  // Цвета палитры из style.css: так конфетти сменят цвет вместе с темой
+  const css = getComputedStyle(document.documentElement);
+  const colors = ["--accent", "--ink", "--good", "--near", "--line"].map(v => css.getPropertyValue(v).trim());
   for (let i = 0; i < 90; i++) {
     const p = document.createElement("i");
     p.style.left = Math.random() * 100 + "vw";
