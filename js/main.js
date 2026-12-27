@@ -3,7 +3,7 @@ import { CATS } from "./categories.js";
 import { CLIP_SEC, MIN_POOL, MIN_ARTIST_POOL } from "./config.js";
 import { buildCategoryPool, buildArtistPool } from "./catalog.js";
 import { ItunesError } from "./itunes.js";
-import { loadRecords, saveRecords, loadPlayed, savePlayed, loadClassic, saveClassic } from "./storage.js";
+import { loadRecords, saveRecords, loadPlayed, savePlayed, loadClassic, saveClassic, addClassicCorrect } from "./storage.js";
 import { beginGame, rememberRound } from "./played.js";
 import { LEVEL_IDS, clipStart } from "./levels.js";
 import { createSurvival, isSurvival, survivalClip, loseLifeIf, nextSurvivalRound, survivedRounds, applySurvivalRecord, shareSurvivalText } from "./survival.js";
@@ -18,7 +18,8 @@ import { initSound, initHelp } from "./sound-ui.js";
 import { hydrateIcons } from "./icons.js";
 import { copyText, siteUrl } from "./share.js";
 import { initInstall } from "./install.js";
-import { openGuess, openMix, renderGuessCard } from "./guess-ui.js";
+import { openGuess, showFree, freeSummary, renderGuessCard } from "./guess-ui.js";
+import { withIcon } from "./icons.js";
 import {
   createGame, startRound, submitAnswer, replaceCurrent, nextRound,
   isArtistMode, isLastRound, averageTime, applyRecord, recordKey, shareClassicText, levelSuffix
@@ -80,15 +81,33 @@ const modeLabel = () => {
   return game.level.id === "easy" ? base : `${base} · ${game.level.name}`;
 };
 
-function renderHome() {
-  ui.renderHome(CATS, loadRecords(), id => startGame(classic.mode === "survival" ? { type: "survival", id } : { type: "cat", id }),
-    classic, next => { classic = next; saveClassic(classic); renderHome(); });
+/* ---- Экраны меню: главный, «Классика», игра по артисту ---- */
+function setClassic(next) { classic = next; saveClassic(classic); }
+function renderClassic() {
+  ui.renderClassic(CATS, loadRecords(), id => startGame(classic.mode === "survival" ? { type: "survival", id } : { type: "cat", id }),
+    classic, next => { setClassic(next); renderClassic(); });
 }
 function goHome() {
-  renderGuessCard();
-  renderHome();
+  renderGuessCard(goHome);
+  withIcon($("free-go"), "chevron-right", freeSummary(), { after: true });
+  withIcon($("classic-go"), "chevron-right", ui.classicLabel(classic), { after: true });
+  ui.homeError("");
   ui.show("scr-home");
 }
+function goClassic() {
+  renderClassic();
+  ui.homeError("");
+  ui.show("scr-classic");
+}
+function goArtistScreen() {
+  const draw = () => ui.renderArtistLevel(classic.level, level => { setClassic({ ...classic, level }); draw(); });
+  draw();
+  ui.homeError("");
+  ui.show("scr-artist");
+}
+/* Откуда начата партия — туда и возвращаемся при ошибке и по «Другая категория» */
+const menuOf = mode => mode.type === "artist" ? "scr-artist" : "scr-classic";
+const goMenuOf = mode => mode?.type === "artist" ? goArtistScreen() : goClassic();
 
 /* ---- Старт игры ---- */
 async function startGame(mode) {
@@ -106,7 +125,7 @@ async function startGame(mode) {
       const r = await buildArtistPool(mode.query, { onRetry: showRetry });
       pool = r.pool; label = r.name;
       if (pool.length < MIN_ARTIST_POOL) {
-        ui.show("scr-home");
+        ui.show("scr-artist");
         ui.homeError(pool.length
           ? `У «${r.name}» нашлось слишком мало песен (${pool.length}). Попробуйте другого артиста.`
           : `Не нашли артиста «${mode.query}». Проверьте написание или попробуйте другого.`);
@@ -114,7 +133,7 @@ async function startGame(mode) {
       }
     }
   } catch (e) {
-    ui.show("scr-home");
+    ui.show(menuOf(mode));
     ui.homeError(e.message === "few"
       ? "Сейчас в этой категории слишком мало доступных песен. Попробуйте другую."
       : itunesMessage(e, mode.type === "artist"));
@@ -268,6 +287,7 @@ function answer(choice) {
   // Запоминаем каждый раунд сразу: партию могут бросить на середине
   if (game.mode.type !== "artist") savePlayed(game.mode.id, rememberRound(loadPlayed(game.mode.id), result.track));
   over = isSurvival(game) ? loseLifeIf(game, result) : isLastRound(game);
+  if (result.ok) addClassicCorrect(); // для общего счёта «Угадано песен»
   if (result.ok && !isSurvival(game)) ui.bumpStreak();
   ui.setTimer(round.window - sec);
   ui.renderReveal(result, over);
@@ -311,8 +331,10 @@ function goArtist() {
   startGame({ type: "artist", query: q });
 }
 
-$("daily-card").onclick = () => openGuess(goHome);
-$("fc-play").onclick = () => openMix(goHome);
+$("free-card").onclick = () => showFree(goHome);
+$("classic-card").onclick = goClassic;
+$("artist-row").onclick = goArtistScreen;
+for (const id of ["free-back", "cl-back", "ar-back"]) $(id).onclick = goHome;
 $("rv-next").onclick = goNext;
 $("quit").onclick = () => { stopRound(); game = null; goHome(); };
 $("res-again").onclick = () => { if (game) startGame(game.mode); };
@@ -321,7 +343,7 @@ $("res-share").onclick = async () => {
   const text = isSurvival(game) ? shareSurvivalText(game, game.label, siteUrl()) : shareClassicText(game, modeLabel(), siteUrl());
   $("res-copied").textContent = await copyText(text);
 };
-$("res-menu").onclick = goHome;
+$("res-menu").onclick = () => goMenuOf(game?.mode);
 $("artist-go").onclick = goArtist;
 $("artist-input").addEventListener("keydown", e => { if (e.key === "Enter") goArtist(); });
 

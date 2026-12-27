@@ -17,6 +17,12 @@ function loadAll() {
 }
 const write = (id, data) => saveGuess({ ...loadAll(), [id]: data });
 
+/* Данные всех жанров и смесей на сегодня: { жанр: данные } — для общего счёта */
+export function allGenreData(day = utcDay()) {
+  const raw = loadAll();
+  return Object.fromEntries(Object.keys(raw).map(id => [id, rollGenre(raw[id], day)]));
+}
+
 /* Данные жанра на сегодня: { stats, today, days, free, freeNow, recent } */
 export const genreData = (id, day = utcDay()) => rollGenre(loadAll()[id], day);
 

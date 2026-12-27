@@ -35,54 +35,96 @@
 <body>
 <div class="app">
   <div class="topbar">
-    <button class="tb-btn" id="help-btn" aria-haspopup="dialog">Как играть</button>
-    <div class="snd">
-      <button class="tb-btn" id="snd-btn" aria-label="Выключить звук"></button>
-      <input type="range" id="snd-vol" min="0" max="100" step="5" value="100" aria-label="Громкость" hidden>
+    <h1 class="brand"><span class="disc" aria-hidden="true"></span>Угадай песню</h1>
+    <div class="tools">
+      <button class="ibtn" id="help-btn" aria-haspopup="dialog" aria-label="Как играть" title="Как играть" data-icon="help"></button>
+      <div class="snd">
+        <button class="ibtn" id="snd-btn" aria-label="Выключить звук"></button>
+        <input type="range" id="snd-vol" min="0" max="100" step="5" value="100" aria-label="Громкость" hidden>
+      </div>
     </div>
   </div>
   <div class="sr-only" id="live" role="status" aria-live="polite"></div>
 
-  <!-- Главный экран -->
+  <!-- Главный экран: песни дня крупно, дальше два режима и игра по артисту. Все переключатели — на экранах режимов -->
   <section class="screen active" id="scr-home">
-    <div class="logo">
-      <h1>Угадай песню</h1>
-      <p>Узнаете хит с первых секунд?</p>
-    </div>
-    <div class="record-pill" id="home-record">Рекорд: 0</div>
+    <p class="tally" id="home-tally"></p>
 
-    <button class="daily-card" id="daily-card">
-      <span class="dc-top"><span class="dc-badge" id="dc-num">Песни дня</span><span class="dc-status" id="dc-status"></span></span>
-      <span class="dc-title">8 жанров — 8 песен</span>
-      <span class="dc-sub">Каждый день новые, одни на всех. Начните с 0,1&nbsp;секунды</span>
+    <section class="daily" aria-labelledby="daily-title">
+      <div class="groove" aria-hidden="true"></div>
+      <div class="kick"><span id="dc-num">Песни дня</span><span id="dc-status"></span></div>
+      <h2 class="daily-title" id="daily-title">8 жанров —<br>8 песен</h2>
+      <p class="daily-sub">Каждый день новые, одни на всех. Начните с 0,1&nbsp;секунды</p>
+      <div class="dots" id="daily-dots"></div>
+      <button class="btn accent block" id="daily-play">Играть</button>
+    </section>
+
+    <div class="pair">
+      <button class="card" id="free-card">
+        <span class="ic" data-icon="infinity"></span>
+        <span class="card-title">Без лимита</span>
+        <span class="card-sub">Случайные песни подряд</span>
+        <span class="go" id="free-go"></span>
+      </button>
+      <button class="card" id="classic-card">
+        <span class="ic" data-icon="list-music"></span>
+        <span class="card-title">Классика</span>
+        <span class="card-sub">10 раундов или выживание</span>
+        <span class="go" id="classic-go"></span>
+      </button>
+    </div>
+
+    <button class="row-link" id="artist-row">
+      <span data-icon="user"></span><span class="grow">Игра по артисту</span><span class="muted">Coldplay, Кино…</span><span data-icon="chevron-right"></span>
     </button>
-
-    <div class="free-card">
-      <div class="dc-top"><h2 class="fc-title" data-icon="infinity">Без лимита</h2><span class="dc-status" id="fc-status"></span></div>
-      <p class="dc-sub">Случайные песни подряд, сколько захотите</p>
-      <div class="g-mode" id="fc-mix" role="group" aria-label="Какие песни"></div>
-      <button class="btn accent block" id="fc-play">Играть</button>
-    </div>
-
-    <h2 class="section">Классика</h2>
-    <div class="classic-box">
-      <div class="g-mode" id="cl-mode" role="group" aria-label="Режим классики"></div>
-      <div class="g-mode cl-level" id="cl-level" role="group" aria-label="Уровень сложности"></div>
-      <p class="cl-desc" id="cl-desc"></p>
-    </div>
-    <div class="cats" id="cats"></div>
-
-    <div class="artist-box" id="artist-box">
-      <label for="artist-input" data-icon="user">Или своя игра по артисту</label>
-      <div class="row">
-        <input type="text" id="artist-input" placeholder="Например, Coldplay" autocomplete="off" enterkeyhint="go">
-        <button class="btn accent" id="artist-go">Играть</button>
-      </div>
-      <div class="hint">Имя можно писать по-русски или латиницей.</div>
-    </div>
     <div class="err" id="home-err"></div>
-    <button class="btn ghost block install" id="install-btn" hidden>Установить на главный экран</button>
+    <button class="btn ghost block install" id="install-btn" data-icon="download" hidden>Установить на главный экран</button>
     <div class="footer">Отрывки песен: iTunes Search API (Apple)</div>
+  </section>
+
+  <!-- «Без лимита»: смеси и жанры по отдельности -->
+  <section class="screen" id="scr-free">
+    <div class="hud"><button class="chip back" id="free-back" data-icon="arrow-left" aria-label="В меню">Меню</button></div>
+    <h2 class="scr-title">Без лимита</h2>
+    <p class="scr-sub">Случайные песни подряд, сколько захотите. На серию «Песен дня» не влияет.</p>
+    <p class="label">Вперемешку</p>
+    <div class="list" id="free-mixes"></div>
+    <p class="label">Один жанр</p>
+    <div class="list" id="free-genres"></div>
+    <div class="err"></div>
+  </section>
+
+  <!-- «Классика»: режим, уровень, категория -->
+  <section class="screen" id="scr-classic">
+    <div class="hud"><button class="chip back" id="cl-back" data-icon="arrow-left" aria-label="В меню">Меню</button></div>
+    <h2 class="scr-title">Классика</h2>
+    <p class="label" id="cl-mode-label">Режим</p>
+    <div class="g-mode" id="cl-mode" role="group" aria-labelledby="cl-mode-label"></div>
+    <div id="cl-level-box">
+      <p class="label" id="cl-level-label">Уровень</p>
+      <div class="g-mode cl-level" id="cl-level" role="group" aria-labelledby="cl-level-label"></div>
+    </div>
+    <p class="cl-desc" id="cl-desc"></p>
+    <p class="cl-record" id="cl-record"></p>
+    <p class="label">Категория</p>
+    <div class="cats" id="cats"></div>
+    <div class="err"></div>
+  </section>
+
+  <!-- Игра по артисту -->
+  <section class="screen" id="scr-artist">
+    <div class="hud"><button class="chip back" id="ar-back" data-icon="arrow-left" aria-label="В меню">Меню</button></div>
+    <h2 class="scr-title">Игра по артисту</h2>
+    <p class="scr-sub">10 раундов из песен одного исполнителя. Имя можно писать по-русски или латиницей.</p>
+    <label class="label" for="artist-input">Исполнитель</label>
+    <div class="row">
+      <input type="text" id="artist-input" placeholder="Например, Coldplay" autocomplete="off" enterkeyhint="go">
+      <button class="btn accent" id="artist-go">Играть</button>
+    </div>
+    <p class="label" id="ar-level-label">Уровень</p>
+    <div class="g-mode cl-level" id="ar-level" role="group" aria-labelledby="ar-level-label"></div>
+    <p class="cl-desc" id="ar-desc"></p>
+    <div class="err"></div>
   </section>
 
   <!-- Угадывание по попыткам: песни дня по жанрам -->
@@ -93,10 +135,6 @@
       <div class="chip" id="g-left"></div>
     </div>
     <nav class="g-tabs" id="g-tabs" aria-label="Жанры"></nav>
-    <div class="g-mode" id="g-mode" role="group" aria-label="Режим">
-      <button id="g-mode-day">Песня дня</button>
-      <button id="g-mode-free">Без лимита</button>
-    </div>
 
     <div class="stage d-stage">
       <div class="g-bar" id="g-bar" aria-hidden="true"></div>
@@ -138,7 +176,7 @@
       <div class="chip" id="arch-sum"></div>
     </div>
     <nav class="g-tabs" id="arch-tabs" aria-label="Жанры"></nav>
-    <h1 class="arch-title" id="arch-title"></h1>
+    <h2 class="arch-title" id="arch-title"></h2>
     <p class="arch-note">Эти дни не влияют на серию и статистику «Песен дня».</p>
     <div class="arch-days" id="arch-days"></div>
     <p class="arch-note" id="arch-empty" hidden>Прошедших дней пока нет. Загляните завтра.</p>

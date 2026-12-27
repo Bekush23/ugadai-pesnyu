@@ -55,6 +55,32 @@ export function archiveStats(days) {
   return Object.values(days).filter(d => d.done && !d.live).reduce((s, d) => count(s, d, 0), emptyStats());
 }
 
+/* ---- Общий счёт на главном экране ----
+   all — { жанр: данные }, уже приведённые к сегодняшнему дню (rollGenre) */
+
+/* Угадано песен во всех жанрах: песни дня, прошлые дни из архива и «Без лимита» */
+export function guessedTotal(all) {
+  let n = 0;
+  for (const d of Object.values(all)) {
+    n += (d.stats?.won || 0) + (d.free?.won || 0);
+    n += Object.values(d.days || {}).filter(s => s.done && s.won && !s.live).length; // сыгранные вовремя уже в stats
+  }
+  return n;
+}
+
+/* Серия дней: сколько дней подряд сыграна (закончена) хотя бы одна песня дня в любом жанре.
+   Сегодня ещё не играли — серия не прервана, считаем от вчера */
+export function dayStreak(all, today) {
+  const played = new Set();
+  for (const d of Object.values(all)) {
+    if (d.today?.done) played.add(d.today.day);
+    for (const s of Object.values(d.days || {})) if (s.done && s.live) played.add(s.day);
+  }
+  let day = played.has(today) ? today : today - 1, n = 0;
+  while (played.has(day)) { n++; day--; }
+  return n;
+}
+
 /* Приводим данные жанра к текущему дню. Вчерашний день уходит в days; если он не закончен,
    его можно доиграть в архиве с того же места */
 export function rollGenre(data, day) {

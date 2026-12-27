@@ -22,19 +22,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    Код пробует новые кнопки и, если их нет, старые: так один сценарий снимает и «до», и «после». */
 const click = sel => `document.querySelector(${JSON.stringify(sel)})?.click();`;
 const setClassic = (mode, level) => `localStorage.setItem("ugadai-pesnyu-classic-v1", JSON.stringify({mode:"${mode}",level:"${level}"}));`;
-const openDaily = click("#daily-play") + click("#daily-card");
-const playCat = [click("#classic-card"), click("#cats .cat")];
+// Ждём экран: песня и пул грузятся из iTunes, клик раньше попадёт в экран загрузки
+const waitFor = (sel, ms = 15000) => `new Promise(ok => { const end = Date.now() + ${ms}; const t = setInterval(() => { if (document.querySelector(${JSON.stringify(sel)}) || Date.now() > end) { clearInterval(t); ok(true); } }, 100); })`;
+const openDaily = click("#daily-play") + click("#daily-card") + waitFor("#scr-guess.active");
+const playCat = [click("#classic-card"), click("#cats .cat") + waitFor("#scr-game.active")];
 const SCREENS = {
   home: { steps: [], full: true },
   daily: { steps: [openDaily], wait: 2500 },
   classic: { steps: [`document.getElementById("classic-card") ? document.getElementById("classic-card").click() : document.querySelector(".classic-box")?.previousElementSibling.scrollIntoView({block:"start"})`], full: `!!document.getElementById("classic-card")` },
-  unlimited: { steps: [click("#free-card"), click("#fc-play")], wait: 2500 },
+  free: { steps: [click("#free-card")], full: true },
+  unlimited: { steps: [click("#free-card"), click("#free-mixes .list-row") + waitFor("#scr-guess.active")] },
   artist: { steps: [click("#artist-row")], full: true },
   archive: { steps: [openDaily, click("#g-all-days")], wait: 2500 },
   help: { steps: [click("#help-btn")] },
   dayend: { steps: [openDaily, `for (let i = 0; i < 5; i++) { document.getElementById("g-action")?.click(); }`, click("#g-result")], wait: 2500 },
+  played: { steps: [openDaily, `for (let i = 0; i < 5; i++) { document.getElementById("g-action")?.click(); }`, click("#ge-close"), click("#g-back")], full: true },
   game: { reset: setClassic("rounds", "easy"), steps: playCat, wait: 5000 },
-  reveal: { reset: setClassic("rounds", "easy"), steps: [...playCat, click("#options button")], wait: 5000 },
+  reveal: { reset: setClassic("rounds", "easy"), steps: [...playCat, waitFor("#options button:enabled") + ".then(() => { " + click("#options button:enabled") + " })"], wait: 1500 },
   survival: { reset: setClassic("survival", "easy"), steps: playCat, wait: 5000 },
   expert: { reset: setClassic("rounds", "expert"), steps: playCat, wait: 5000 }
 };
@@ -72,7 +76,13 @@ try {
   const target = await until(() => fetch(`http://127.0.0.1:${DEBUG}/json/list`).then(r => r.json()).then(l => l.find(t => t.type === "page")));
   const { send, close } = await cdp(target.webSocketDebuggerUrl);
   await send("Page.enable"); await send("Runtime.enable");
-  const js = async code => code ? (await send("Runtime.evaluate", { expression: code, awaitPromise: true })).result?.value : undefined;
+  const js = async code => {
+    if (!code) return undefined;
+    const r = await send("Runtime.evaluate", { expression: code, awaitPromise: true });
+    // Ошибка в обработчике клика приходит сюда, а не событием exceptionThrown
+    if (r.exceptionDetails) console.error("✗ ошибка в странице:", r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result?.value;
+  };
   mkdirSync(resolve(ROOT, outDir), { recursive: true });
   for (const w of WIDTHS) for (const name of names) {
     const s = SCREENS[name]; if (!s) throw new Error("нет экрана " + name);

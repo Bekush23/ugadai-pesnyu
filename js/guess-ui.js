@@ -2,12 +2,12 @@
    Правила — в guess.js, статистика — в stats.js, здесь только отрисовка и нажатия. */
 import { GUESS_STEPS, PAST_DAYS } from "./config.js";
 import { GENRES, MIXES, genreById, songsOfToday } from "./genres.js";
-import { loadMix, saveMix } from "./storage.js";
+import { saveMix, loadClassicCorrect } from "./storage.js";
 import { loadGenreTrack, loadFreeTrack, allSongs } from "./catalog.js";
 import { createSongInput, songText } from "./song-input.js";
 import { newGuessState, applyTry, openSeconds, isLastTry, alreadyGuessed, actionFor, shareGuessText } from "./guess.js";
-import { genreData, saveToday, saveArchive, startFree, saveFree } from "./guess-store.js";
-import { averageTries, visibleStreak, winRate, archiveStats } from "./stats.js";
+import { genreData, allGenreData, saveToday, saveArchive, startFree, saveFree } from "./guess-store.js";
+import { averageTries, visibleStreak, winRate, archiveStats, guessedTotal, dayStreak } from "./stats.js";
 import { utcDay, dayNumber, dayDate, archiveDays, msUntilNextDay, formatCountdown } from "./days.js";
 import { unlockClip, loadSound, playSound, stopSound, soundLength } from "./clip.js";
 import { appleMusicUrl } from "./tracks.js";
@@ -34,45 +34,82 @@ let opening = 0;       // растёт при каждом открытии: у�
 let countdown = 0;
 let goBack = null;
 
-/* ---- Карточка на главном экране ---- */
+/* ---- «Песни дня» на главном экране: кружок на каждый жанр и кнопка «Играть» ---- */
 const stateMark = s => !s ? "new" : s.done ? (s.won ? "won" : "lost") : s.guesses.length ? "started" : "new";
 const progress = g => stateMark(genreData(g.id).today);
 const MARK = { won: "check", lost: "x", started: "ellipsis", new: "" }; // иконки
 const MARK_WORD = { won: ", угадано", lost: ", не угадано", started: ", начато", new: "" };
-export function renderGuessCard() {
-  const done = GENRES.filter(g => genreData(g.id).today.done).length;
-  const started = GENRES.find(g => progress(g) === "started");
-  $("dc-num").textContent = "Песни дня #" + dayNumber();
-  $("dc-status").textContent = done === GENRES.length ? "Все сыграны"
-    : started ? "Продолжить: " + started.name : done ? `Сыграно ${done} из ${GENRES.length}` : "Новые песни!";
-  renderFreeCard();
-}
+const nobreak = name => name.replace("-", "\u2011"); // «Хип‑хоп» не переносится
+/* Какой жанр открыть: начатый, потом первый несыгранный, а если всё сыграно — первый */
+const nextToPlay = () => GENRES.find(g => progress(g) === "started") || GENRES.find(g => progress(g) === "new");
 
-/* ---- «Без лимита» на главном экране ---- */
-const chosenMix = () => MIXES.find(m => m.id === loadMix()) || MIXES[0];
-const mixTab = m => m.tab || m.name;
-function renderFreeCard() {
-  const now = chosenMix(), { free, freeNow } = genreData(now.id);
-  $("fc-mix").replaceChildren(...MIXES.map(m => {
-    const b = document.createElement("button");
-    b.textContent = mixTab(m);
-    b.setAttribute("aria-pressed", String(m === now));
-    b.onclick = () => { saveMix(m.id); renderFreeCard(); $("fc-mix").querySelector('[aria-pressed="true"]').focus(); };
+export function renderGuessCard(onOpen) {
+  const marks = GENRES.map(progress), done = marks.filter(p => p === "won" || p === "lost").length, next = nextToPlay();
+  $("dc-num").textContent = "Песни дня #" + dayNumber();
+  $("dc-status").textContent = `${done}\u00a0/\u00a0${GENRES.length}`;
+  $("dc-status").setAttribute("aria-label", `Сыграно ${done} из ${GENRES.length}`);
+  $("daily-dots").replaceChildren(...GENRES.map((g, k) => {
+    const b = document.createElement("button"), p = marks[k], dot = document.createElement("i");
+    b.className = "dot " + p + (g === next ? " now" : "");
+    if (MARK[p]) dot.append(icon(MARK[p]));
+    b.append(dot, nobreak(g.name));
+    b.setAttribute("aria-label", g.name + (MARK_WORD[p] || ", не сыграно"));
+    b.onclick = () => openGuess(onOpen, g.id);
     return b;
   }));
-  $("fc-status").textContent = free.played ? `Угадано ${free.won} из ${free.played}` : "";
-  $("fc-play").textContent = freeNow?.state.guesses.length ? "Продолжить" : "Играть";
-}
-export function openMix(back) {
-  goBack = back;
-  return openFree(chosenMix().id, true);
+  const play = $("daily-play");
+  withIcon(play, "play", !next ? "Все сыграны — итоги" : progress(next) === "started" ? "Продолжить: " + next.name : done ? "Играть: " + next.name : "Играть");
+  play.classList.toggle("accent", !!next);
+  play.onclick = () => openGuess(onOpen);
+  renderTally();
 }
 
-/* С главного экрана: сначала начатая песня, потом первая несыгранная */
-export function openGuess(back) {
+/* Общий счёт: «Угадано песен: N · Серия дней: N»; пока ничего не угадано — подсказка */
+function renderTally() {
+  const all = allGenreData(), guessed = guessedTotal(all) + loadClassicCorrect(), streak = dayStreak(all, utcDay());
+  const el = $("home-tally");
+  if (!guessed && !streak) { el.textContent = "Угадайте первую песню — здесь появится счёт"; return; }
+  const b = n => { const x = document.createElement("b"); x.textContent = n.toLocaleString("ru-RU"); return x; };
+  el.replaceChildren("Угадано песен: ", b(guessed), " · Серия дней: ", b(streak));
+}
+
+/* ---- Экран «Без лимита»: смеси (все, зарубежные, русские) и жанры по отдельности ---- */
+const mixTab = m => m.tab || m.name;
+const FREE_GENRES = GENRES.filter(g => !MIXES.includes(g)); // «Русские» — уже среди смесей
+let freeBack = null;
+function freeRow(g, isMix) {
+  const { free, freeNow } = genreData(g.id), b = document.createElement("button");
+  b.className = "list-row";
+  const started = freeNow?.state.guesses.length && !freeNow.state.done;
+  b.innerHTML = '<span class="lr-tx"><span class="lr-name"></span><span class="lr-sub"></span></span>';
+  b.querySelector(".lr-name").textContent = g.name;
+  b.querySelector(".lr-sub").textContent = started ? "Продолжить начатую песню" : free.played ? `Угадано ${free.won} из ${free.played}` : "Ещё не играли";
+  b.append(icon("chevron-right"));
+  b.onclick = () => { if (isMix) saveMix(g.id); goBack = () => showFree(freeBack); openGenre(g.id, null, isMix); };
+  return b;
+}
+export function showFree(back) {
+  freeBack = back;
+  $("free-mixes").replaceChildren(...MIXES.map(m => freeRow(m, true)));
+  $("free-genres").replaceChildren(...FREE_GENRES.map(g => freeRow(g, false)));
+  homeError("");
+  show("scr-free");
+}
+/* Подпись на карточке главного экрана: сколько угадано без лимита во всех смесях и жанрах */
+export function freeSummary() {
+  let won = 0, played = 0, started = false;
+  for (const g of [...MIXES, ...FREE_GENRES]) {
+    const { free, freeNow } = genreData(g.id);
+    won += free.won; played += free.played;
+    started ||= !!(freeNow?.state.guesses.length && !freeNow.state.done);
+  }
+  return started ? "Продолжить" : played ? `Угадано ${won} из ${played}` : "Начать";
+}
+
+/* С главного экрана: жанр id или сначала начатая песня, потом первая несыгранная */
+export function openGuess(back, id = null) {
   goBack = back;
-  const by = p => GENRES.find(g => progress(g) === p);
-  return openGenre((by("started") || by("new") || GENRES[0]).id);
+  return openGenre(id || (nextToPlay() || GENRES[0]).id);
 }
 
 const openFree = (id, mix = false) => openGenre(id, null, mix);
@@ -195,27 +232,16 @@ function render() {
   else $("g-num").textContent = `${archive ? "Архив: " : ""}${genre.name} #${dayNumber(day)}`;
   $("g-num").setAttribute("aria-label", free ? genre.name + ", без лимита" : $("g-num").textContent);
   $("g-next").hidden = free;
-  withIcon($("g-back"), "arrow-left", archive ? "Дни" : "Меню");
-  $("g-back").setAttribute("aria-label", archive ? "К прошлым дням" : "В меню");
+  withIcon($("g-back"), "arrow-left", archive ? "Дни" : free ? "Назад" : "Меню");
+  $("g-back").setAttribute("aria-label", archive ? "К прошлым дням" : free ? "К выбору «Без лимита»" : "В меню");
   $("g-left").textContent = state.done ? (state.won ? "Угадано!" : "Не угадано") : `Попытка ${n + 1}/${TRIES}`;
   renderTabs();
-  renderMode();
   renderBar();
   renderTries();
   renderForm();
   renderPast();
 }
 
-/* Переключатель «Песня дня / Без лимита» */
-function renderMode() {
-  const locked = isLocked();
-  $("g-mode").hidden = G.mix;
-  for (const [id, on] of [["g-mode-day", !G.free], ["g-mode-free", G.free]]) {
-    $(id).setAttribute("aria-pressed", String(on));
-    $(id).disabled = locked && !on;
-    $(id).title = locked && !on ? "Сначала закончите эту песню" : "";
-  }
-}
 
 function renderTabs() {
   const locked = isLocked();
@@ -443,8 +469,6 @@ $("ge-next").onclick = () => {
   const next = G.free ? null : nextGenre();
   if (next) openGenre(next.id); else openFree(G.genre.id, G.mix);
 };
-$("g-mode-day").onclick = () => { if (G.free) openGenre(G.genre.id); };
-$("g-mode-free").onclick = () => { if (!G.free) openFree(G.genre.id); };
 $("ge-close").onclick = () => $("g-end").close();
 $("g-end").addEventListener("click", e => { if (e.target === $("g-end")) $("g-end").close(); });
 $("g-end").addEventListener("close", () => { if (G) hush(); });

@@ -18,8 +18,8 @@ export function show(screenId) {
   window.scrollTo(0, 0);
 }
 
-/* ---- Главный экран ----
-   classic: { mode: "rounds" | "survival", level } — что выбрано в блоке «Классика»;
+/* ---- Экран «Классика» ----
+   classic: { mode: "rounds" | "survival", level } — что выбрано;
    onClassic(next) — игрок переключил режим или уровень */
 const MODES = [{ id: "rounds", name: "10 раундов" }, { id: "survival", name: "Выживание", icon: "heart" }];
 function segments(box, items, now, onPick) {
@@ -31,29 +31,32 @@ function segments(box, items, now, onPick) {
     return b;
   }));
 }
-export function renderHome(cats, records, onPick, classic = { mode: "rounds", level: "easy" }, onClassic = () => {}) {
+const LEVEL_LIST = () => LEVEL_IDS.map(id => LEVELS[id]);
+/* Подпись режима на карточке главного экрана: «Средний», «Выживание» */
+export const classicLabel = classic => classic.mode === "survival" ? "Выживание" : LEVELS[classic.level].name;
+
+export function renderClassic(cats, records, onPick, classic = { mode: "rounds", level: "easy" }, onClassic = () => {}) {
   const survival = classic.mode === "survival", sfx = levelSuffix(classic.level);
   segments($("cl-mode"), MODES, classic.mode, mode => onClassic({ ...classic, mode }));
-  segments($("cl-level"), LEVEL_IDS.map(id => LEVELS[id]), classic.level, level => onClassic({ ...classic, level }));
-  $("cl-level").hidden = survival;
-  $("artist-box").hidden = survival;
+  segments($("cl-level"), LEVEL_LIST(), classic.level, level => onClassic({ ...classic, level }));
+  $("cl-level-box").hidden = survival;
   $("cl-desc").textContent = survival
     ? `Пока не будет ${SURVIVAL_LIVES} ошибок. Отрывок с каждым раундом короче: от 10 до 1\u00a0с`
     : "10 раундов · " + describeLevel(LEVELS[classic.level]);
   const best = id => survival ? records[survivalKey(id)] || 0 : records[id + sfx] || 0;
   if (survival) {
     const top = Math.max(0, ...Object.keys(cats).map(best));
-    withIcon($("home-record"), "trophy", "Выживание: " + (top ? roundsWord(top) : "ещё не играли"));
+    withIcon($("cl-record"), "trophy", "Лучшее выживание: " + (top ? roundsWord(top) : "ещё не играли"));
   } else {
-    withIcon($("home-record"), "trophy", `Рекорд${classic.level === "easy" ? "" : " · " + LEVELS[classic.level].name.toLowerCase()}: ` + fmt(records["all" + sfx] || 0));
+    const top = records["all" + sfx] || 0;
+    withIcon($("cl-record"), "trophy", top ? `Рекорд на уровне «${LEVELS[classic.level].name}»: ${fmt(top)}` : `На уровне «${LEVELS[classic.level].name}» ещё не играли`);
   }
   const wrap = $("cats");
   wrap.innerHTML = "";
   for (const [id, c] of Object.entries(cats)) {
     const b = document.createElement("button");
     b.className = "cat";
-    b.style.setProperty("--c", c.c);
-    b.innerHTML = '<span class="em"></span><span><div class="nm"></div><div class="rc"></div></span>';
+    b.innerHTML = '<span class="em"></span><span class="cat-tx"><span class="nm"></span><span class="rc"></span></span>';
     b.querySelector(".em").append(icon(CAT_ICONS[id] || "music"));
     b.querySelector(".nm").textContent = c.name;
     const r = best(id);
@@ -63,10 +66,18 @@ export function renderHome(cats, records, onPick, classic = { mode: "rounds", le
   }
 }
 
+/* Уровень на экране игры по артисту: общий с «Классикой» */
+export function renderArtistLevel(level, onLevel) {
+  segments($("ar-level"), LEVEL_LIST(), level, onLevel);
+  $("ar-desc").textContent = describeLevel(LEVELS[level]);
+}
+
+/* Ошибка — в блоке .err того экрана, где её увидят (они есть на главном и экранах режимов) */
 export function homeError(msg) {
-  const e = $("home-err");
-  e.textContent = msg || "";
-  e.classList.toggle("show", !!msg);
+  document.querySelectorAll(".err").forEach(e => {
+    e.textContent = msg || "";
+    e.classList.toggle("show", !!msg);
+  });
 }
 
 /* ---- Загрузка ---- */
@@ -189,8 +200,10 @@ export function renderReveal(result, isLast) {
   $("x-action").disabled = true;
   document.querySelectorAll(".opt").forEach((b, j) => {
     b.disabled = true;
-    if (options[j].key === track.key) b.classList.add("correct");
-    else if (j === result.choice) b.classList.add("wrong");
+    // Значок вместо номера: верный и неверный ответ различимы не только цветом
+    const mark = k => { b.querySelector(".n")?.replaceChildren(icon(k)); };
+    if (options[j].key === track.key) { b.classList.add("correct"); mark("check"); }
+    else if (j === result.choice) { b.classList.add("wrong"); mark("x"); }
     else b.classList.add("dim");
   });
   setStageMsg(ok ? "Верно!" : timeout ? "Время вышло" : partial ? "Исполнитель верный, песня другая" : "Мимо");

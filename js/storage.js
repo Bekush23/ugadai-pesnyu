@@ -111,3 +111,13 @@ export function loadClassic(levelIds) {
 export function saveClassic(v) {
   try { localStorage.setItem(CLASSIC_KEY, JSON.stringify(v)); } catch {}
 }
+
+/* Сколько правильных ответов дано в классике (все режимы и уровни) — для общего счёта на главном экране.
+   Считается с версии «Винил»: раньше такого счётчика не было */
+const TALLY_KEY = "ugadai-pesnyu-tally-v1";
+export function loadClassicCorrect() {
+  try { const n = JSON.parse(localStorage.getItem(TALLY_KEY))?.classic; return Number.isInteger(n) && n > 0 ? n : 0; } catch { return 0; }
+}
+export function addClassicCorrect() {
+  try { localStorage.setItem(TALLY_KEY, JSON.stringify({ classic: loadClassicCorrect() + 1 })); } catch {}
+}

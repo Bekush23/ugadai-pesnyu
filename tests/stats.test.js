@@ -1,6 +1,6 @@
 /* Тесты статистики по жанрам и переноса прежней «Песни дня» */
 import { test, assert, assertEqual } from "./harness.js";
-import { visibleStreak, winRate, emptyStats, countDay, countFree, averageTries, archiveStats, rollGenre, fitDist, migrateDaily } from "../js/stats.js";
+import { guessedTotal, dayStreak, visibleStreak, winRate, emptyStats, countDay, countFree, averageTries, archiveStats, rollGenre, fitDist, migrateDaily } from "../js/stats.js";
 import { newGuessState, applyTry } from "../js/guess.js";
 import { genreData, saveToday, saveArchive, saveFree, startFree } from "../js/guess-store.js";
 import { genreById, songOfDay } from "../js/genres.js";
@@ -156,4 +156,31 @@ test("Хранилище: испорченные данные не ломают 
   for (const bad of ["мусор", [], 5, null]) {
     withStorage({ "ugadai-pesnyu-guess-v1": bad, [OLD]: bad }, () => assertEqual(genreData("hits", D).stats, emptyStats()));
   }
+});
+
+/* ---- Общий счёт на главном экране ---- */
+const day = (d, won, live) => ({ ...game(d, won ? 2 : 5, won), live }); // проигрыш — все 5 попыток
+
+test("счёт: угадано — песни дня, архив и «Без лимита», без двойного счёта", () => {
+  const all = {
+    rock: { stats: { ...emptyStats(), won: 3 }, free: { ...emptyStats(), won: 5 },
+      days: { [D - 1]: day(D - 1, true, true), [D - 2]: day(D - 2, true, false), [D - 3]: day(D - 3, false, false) } },
+    "mix-all": { stats: emptyStats(), free: { ...emptyStats(), won: 2 }, days: {} }
+  };
+  // 3 дня + 5 без лимита + 1 архивный (сыгранный вовремя уже в stats) + 2 в смеси
+  assertEqual(guessedTotal(all), 11);
+  assertEqual(guessedTotal({}), 0);
+});
+
+test("счёт: серия дней — подряд, в любом жанре, проигрыш тоже считается", () => {
+  const all = {
+    rock: { today: game(D, 1), days: { [D - 1]: day(D - 1, false, true) } },
+    pop: { today: newGuessState(D), days: { [D - 2]: day(D - 2, true, true), [D - 4]: day(D - 4, true, true) } }
+  };
+  assertEqual(dayStreak(all, D), 3);           // D, D−1, D−2; D−3 пропущен
+  // Сегодня ещё не сыграно: серия от вчера не прервана
+  assertEqual(dayStreak({ rock: { today: newGuessState(D + 1), days: { [D]: day(D, true, true), [D - 1]: day(D - 1, true, true) } } }, D + 1), 2);
+  // Архивный день (сыгран не вовремя) серию не продлевает
+  assertEqual(dayStreak({ rock: { today: newGuessState(D), days: { [D - 1]: day(D - 1, true, false) } } }, D), 0);
+  assertEqual(dayStreak({}, D), 0);
 });
