@@ -80,15 +80,31 @@ export function guessedTotal(all) {
 
 /* Серия дней: сколько дней подряд сыграна (закончена) хотя бы одна песня дня в любом жанре.
    Сегодня ещё не играли — серия не прервана, считаем от вчера */
-export function dayStreak(all, today) {
+export function playedDays(all) {
   const played = new Set();
   for (const d of Object.values(all)) {
     if (d.today?.done) played.add(d.today.day);
     for (const s of Object.values(d.days || {})) if (s.done && s.live) played.add(s.day);
   }
+  return played;
+}
+export function dayStreak(all, today) {
+  const played = playedDays(all);
   let day = played.has(today) ? today : today - 1, n = 0;
   while (played.has(day)) { n++; day--; }
   return n;
+}
+/* Лучшая серия дней за всё время (по тем же правилам, что и dayStreak) */
+export function bestDayStreak(all) {
+  const played = playedDays(all);
+  let best = 0;
+  for (const day of played) {
+    if (played.has(day - 1)) continue; // считаем только от начала каждой серии
+    let n = 0;
+    while (played.has(day + n)) n++;
+    best = Math.max(best, n);
+  }
+  return best;
 }
 
 /* Приводим данные жанра к текущему дню. Вчерашний день уходит в days; если он не закончен,

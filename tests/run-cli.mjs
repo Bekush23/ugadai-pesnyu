@@ -15,6 +15,7 @@ import "./played.test.js";
 import "./levels.test.js";
 import "./survival.test.js";
 import "./icons.test.js";
+import "./achievements.test.js";
 
 const out = globalThis.print || globalThis.console.log;
 const results = await run();

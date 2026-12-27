@@ -121,3 +121,19 @@ export function loadClassicCorrect() {
 export function addClassicCorrect() {
   try { localStorage.setItem(TALLY_KEY, JSON.stringify({ classic: loadClassicCorrect() + 1 })); } catch {}
 }
+
+/* ---- Достижения: { classicBest: { уровень: лучшее число угаданных из 10 }, seen: [id] | null } ----
+   seen — о каких открытых достижениях уже сказали; null — ещё ни разу не проверяли
+   (первый запуск версии с достижениями: заслуженное за прошлые игры показываем одной сводкой) */
+const FEATS_KEY = "ugadai-pesnyu-feats-v1";
+export function normalizeFeats(raw) {
+  const best = raw?.classicBest && typeof raw.classicBest === "object" ? raw.classicBest : {};
+  const classicBest = Object.fromEntries(Object.entries(best).filter(([, v]) => Number.isInteger(v) && v > 0));
+  return { classicBest, seen: Array.isArray(raw?.seen) ? raw.seen.filter(x => typeof x === "string") : null };
+}
+export function loadFeats() {
+  try { return normalizeFeats(JSON.parse(localStorage.getItem(FEATS_KEY))); } catch { return normalizeFeats(null); }
+}
+export function saveFeats(v) {
+  try { localStorage.setItem(FEATS_KEY, JSON.stringify(v)); } catch {}
+}

@@ -3,7 +3,8 @@ import { CATS } from "./categories.js";
 import { CLIP_SEC, MIN_POOL, MIN_ARTIST_POOL } from "./config.js";
 import { buildCategoryPool, buildArtistPool } from "./catalog.js";
 import { ItunesError } from "./itunes.js";
-import { loadRecords, saveRecords, loadPlayed, savePlayed, loadClassic, saveClassic, addClassicCorrect } from "./storage.js";
+import { loadRecords, saveRecords, loadPlayed, savePlayed, loadClassic, saveClassic, addClassicCorrect, loadFeats, saveFeats } from "./storage.js";
+import { applyClassicBest } from "./achievements.js";
 import { beginGame, rememberRound } from "./played.js";
 import { LEVEL_IDS, clipStart } from "./levels.js";
 import { createSurvival, isSurvival, survivalClip, loseLifeIf, nextSurvivalRound, survivedRounds, applySurvivalRecord, shareSurvivalText } from "./survival.js";
@@ -318,6 +319,8 @@ function finish() {
     ? applySurvivalRecord(loadRecords(), game.mode.id, survivedRounds(game))
     : applyRecord(loadRecords(), game.recKey, game.score, "all" + levelSuffix(game.level.id));
   saveRecords(records);
+  const feats = loadFeats();
+  saveFeats({ ...feats, classicBest: applyClassicBest(feats.classicBest, game) });
   ui.renderResult({ game, label: modeLabel(), isNew, prevBest, avg: averageTime(game) });
   if (isNew) ui.confetti();
 }
