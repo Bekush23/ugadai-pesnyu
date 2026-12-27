@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет «Винил» — главный экран</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Макет, не часть игры. Все цвета — здесь; тёмная тема потом переопределит этот же набор в [data-theme="dark"] */
+:root{
+  --bg:#F3EDE2; --card:#FAF6EF; --line:#CFC6B8;
+  --text:#1A1714; --muted:#6B635A;
+  --accent:#FF4F1F; --on-accent:#1A1714;     /* белый на #FF4F1F — 3,3:1, мало; тёмный — 5,5:1 */
+  --ink:#1A1714; --on-ink:#F3EDE2;
+  --good:#2E6B3C; --on-good:#FAF6EF;         /* 6,4:1 */
+  --near:#B8860B; --on-near:#1A1714;         /* 5,5:1 */
+  --bad:#A63A2B;  --on-bad:#FAF6EF;          /* 6,4:1 */
+  --skip:#DDD5C8; --on-skip:#1A1714;
+  --pop-shadow:0 12px 32px rgba(26,23,20,.16);
+  --r:14px;
+  --f-head:"Unbounded",system-ui,sans-serif; --f-text:"Onest",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:#E4DCCE;font-family:var(--f-text);color:var(--text);padding:28px 20px 60px}
+.intro{max-width:1240px;margin:0 auto 24px}
+.intro h1{font-family:var(--f-head);font-size:22px;font-weight:700}
+.intro p{color:var(--muted);margin-top:6px;max-width:760px;line-height:1.45}
+.frames{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.frame{display:flex;flex-direction:column;gap:8px;align-items:center}
+.frame .cap{font-size:13px;color:var(--muted);font-weight:600}
+.phone{background:var(--bg);outline:1px solid var(--line);border-radius:28px;overflow:hidden;padding:14px 16px 22px}
+.w390{width:390px}.w360{width:360px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Шапка */
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font-family:var(--f-head);font-weight:800;font-size:19px;letter-spacing:-.01em;line-height:1}
+.disc{width:30px;height:30px;border-radius:50%;background:var(--ink);position:relative;flex:none}
+.disc::before{content:"";position:absolute;inset:5px;border-radius:50%;border:1px solid #4a433c}
+.disc::after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--ink) inset}
+.tools{display:flex;gap:6px}
+.ibtn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);display:grid;place-items:center}
+
+/* Счётчик */
+.tally{font-size:14px;color:var(--muted);margin-bottom:14px;display:flex;gap:6px;flex-wrap:wrap}
+.tally b{color:var(--text);font-variant-numeric:tabular-nums}
+
+/* Песни дня */
+.daily{background:var(--card);border:1.5px solid var(--ink);border-radius:20px;padding:18px 16px 16px;position:relative;overflow:hidden}
+.daily .kick{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.daily h2{font-family:var(--f-head);font-size:26px;font-weight:800;line-height:1.08;margin:10px 0 6px;letter-spacing:-.015em}
+.daily p{color:var(--muted);font-size:15px;line-height:1.4;max-width:24ch}
+.groove{position:absolute;right:-70px;top:-60px;width:210px;height:210px;border-radius:50%;
+  background:repeating-radial-gradient(circle,transparent 0 5px,rgba(26,23,20,.07) 5px 6px);pointer-events:none}
+.dots{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:10px 4px;margin:18px 0 16px}
+.dot{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap}
+.dot.won,.dot.lost,.dot.now{color:var(--text)}
+.dot i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:1.5px dashed var(--line)}
+.dot i svg{width:14px;height:14px;stroke-width:3}
+.dot.won i{background:var(--good);border:0;color:var(--on-good)}
+.dot.lost i{background:var(--bad);border:0;color:var(--on-bad)}
+.dot.now i{border:2px solid var(--ink)}
+.btn{font-family:var(--f-text);font-weight:700;font-size:16px;border:0;border-radius:999px;height:52px;padding:0 22px;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.btn.accent{background:var(--accent);color:var(--on-accent)}
+.btn.ink{background:var(--ink);color:var(--on-ink)}
+.btn svg.i{width:18px;height:18px}
+.btn.accent svg.i{fill:currentColor}
+
+/* Две карточки */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px;text-align:left;color:var(--text);font-family:var(--f-text);min-height:132px}
+.card .ic{width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--on-ink);display:grid;place-items:center}
+.card .ic svg{width:18px;height:18px}
+.card h3{font-family:var(--f-head);font-size:16px;font-weight:700;margin-top:4px}
+.card p{font-size:13px;color:var(--muted);line-height:1.35}
+.card .go{margin-top:auto;display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+.card .go svg{width:16px;height:16px}
+
+/* Строка «по артисту» */
+.row-link{margin-top:12px;display:flex;align-items:center;gap:12px;padding:14px 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--text);font-size:15px;font-weight:500}
+.row-link .grow{flex:1}.row-link .muted{color:var(--muted);font-size:13px}
+.foot{margin-top:16px;font-size:12px;color:var(--muted);text-align:center}
+
+/* Экран «Классика» */
+.back{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px;margin-bottom:14px}
+.back svg{transform:rotate(180deg)}
+.scr-title{font-family:var(--f-head);font-size:24px;font-weight:800;margin-bottom:14px}
+.label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:999px;height:38px;font:600 14px var(--f-text);color:var(--text);display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--ink);color:var(--on-ink)}
+.seg button svg{width:15px;height:15px}
+.desc{font-size:14px;color:var(--muted);margin-top:8px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;gap:10px;align-items:center}
+.cat svg{width:22px;height:22px}
+.cat b{display:block;font-size:14px}.cat span{font-size:12px;color:var(--muted)}
+.cat.wide{grid-column:span 2}
+
+/* Палитра ответов */
+.legend{max-width:1240px;margin:30px auto 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.chip{display:flex;align-items:center;gap:8px;border-radius:999px;padding:9px 14px;font-weight:600;font-size:14px}
+.chip svg{width:16px;height:16px;stroke-width:2.5}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <!-- Иконки Lucide (ISC), только нужные -->
+  <symbol id="play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="vol" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+  <symbol id="infinity" viewBox="0 0 24 24"><path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z"/></symbol>
+  <symbol id="list-music" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></symbol>
+  <symbol id="skip" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></symbol>
+  <symbol id="disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+  <symbol id="headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+  <symbol id="crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></symbol>
+</svg>
+
+<div class="intro">
+  <h1>«Винил»: макет главного экрана</h1>
+  <p>Слева — игрок, который уже играл несколько дней, в середине — первый заход на узком экране 360&nbsp;px, справа — экран «Классики», куда переезжают все переключатели. Это статичная картинка: кнопки не работают.</p>
+</div>
+
+<div class="frames">
+  <!-- 1. Главный экран, 390 px, игрок со стажем -->
+  <div class="frame"><div class="cap">Главный · 390 px · 3 из 8 сыграно</div>
+  <div class="phone w390">
+    <div class="top">
+      <div class="brand"><span class="disc" aria-hidden="true"></span><h1>Угадай песню</h1></div>
+      <div class="tools"><button class="ibtn" aria-label="Как играть"><svg class="i"><use href="#help"/></svg></button><button class="ibtn" aria-label="Звук"><svg class="i"><use href="#vol"/></svg></button></div>
+    </div>
+    <div class="tally">Угадано песен: <b>214</b> · Серия дней: <b>6</b></div>
+    <section class="daily">
+      <div class="groove"></div>
+      <div class="kick"><span>Песни дня #6</span><span>3 / 8</span></div>
+      <h2>8 жанров —<br>8 песен</h2>
+      <p>Одни на всех. Начните с 0,1&nbsp;секунды</p>
+      <div class="dots">
+        <div class="dot won"><i><svg class="i"><use href="#check"/></svg></i>Хиты</div>
+        <div class="dot won"><i><svg class="i"><use href="#check"/></svg></i>Поп</div>
+        <div class="dot lost"><i><svg class="i"><use href="#x"/></svg></i>Рок</div>
+        <div class="dot now"><i></i>Хип&#8209;хоп</div>
+        <div class="dot"><i></i>2000-е</div>
+        <div class="dot"><i></i>2010-е</div>
+        <div class="dot"><i></i>Легенды</div>
+        <div class="dot"><i></i>Русские</div>
+      </div>
+      <button class="btn accent"><svg class="i"><use href="#play"/></svg>Играть: Хип-хоп</button>
+    </section>
+    <div class="pair">
+      <button class="card"><span class="ic"><svg class="i"><use href="#infinity"/></svg></span><h3>Без лимита</h3><p>Случайные песни подряд</p><span class="go">Угадано 41 из 60 <svg class="i"><use href="#chev"/></svg></span></button>
+      <button class="card"><span class="ic"><svg class="i"><use href="#list-music"/></svg></span><h3>Классика</h3><p>10 раундов или выживание</p><span class="go">Средний <svg class="i"><use href="#chev"/></svg></span></button>
+    </div>
+    <div class="row-link"><svg class="i"><use href="#user"/></svg><span class="grow">Игра по артисту</span><span class="muted">Coldplay, Кино…</span><svg class="i"><use href="#chev"/></svg></div>
+    <div class="foot">Отрывки песен: iTunes Search API (Apple)</div>
+  </div></div>
+
+  <!-- 2. Первый заход, 360 px -->
+  <div class="frame"><div class="cap">Главный · 360 px · первый заход</div>
+  <div class="phone w360">
+    <div class="top">
+      <div class="brand"><span class="disc" aria-hidden="true"></span><h1>Угадай песню</h1></div>
+      <div class="tools"><button class="ibtn"><svg class="i"><use href="#help"/></svg></button><button class="ibtn"><svg class="i"><use href="#vol"/></svg></button></div>
+    </div>
+    <div class="tally">Угадайте первую песню — здесь появится счёт</div>
+    <section class="daily">
+      <div class="groove"></div>
+      <div class="kick"><span>Песни дня #6</span><span>Новые</span></div>
+      <h2>8 жанров —<br>8 песен</h2>
+      <p>Одни на всех. Начните с 0,1&nbsp;секунды</p>
+      <div class="dots">
+        <div class="dot now"><i></i>Хиты</div><div class="dot"><i></i>Поп</div><div class="dot"><i></i>Рок</div><div class="dot"><i></i>Хип&#8209;хоп</div>
+        <div class="dot"><i></i>2000-е</div><div class="dot"><i></i>2010-е</div><div class="dot"><i></i>Легенды</div><div class="dot"><i></i>Русские</div>
+      </div>
+      <button class="btn accent"><svg class="i"><use href="#play"/></svg>Играть</button>
+    </section>
+    <div class="pair">
+      <button class="card"><span class="ic"><svg class="i"><use href="#infinity"/></svg></span><h3>Без лимита</h3><p>Случайные песни подряд</p><span class="go">Начать <svg class="i"><use href="#chev"/></svg></span></button>
+      <button class="card"><span class="ic"><svg class="i"><use href="#list-music"/></svg></span><h3>Классика</h3><p>10 раундов или выживание</p><span class="go">Начать <svg class="i"><use href="#chev"/></svg></span></button>
+    </div>
+    <div class="row-link"><svg class="i"><use href="#user"/></svg><span class="grow">Игра по артисту</span><svg class="i"><use href="#chev"/></svg></div>
+  </div></div>
+
+  <!-- 3. Экран «Классика» -->
+  <div class="frame"><div class="cap">После «Классика» · 390 px</div>
+  <div class="phone w390">
+    <div class="back"><svg class="i"><use href="#chev"/></svg>Меню</div>
+    <div class="scr-title">Классика</div>
+    <div class="label">Режим</div>
+    <div class="seg"><button class="on">10 раундов</button><button><svg class="i"><use href="#heart"/></svg>Выживание</button></div>
+    <div class="label">Уровень</div>
+    <div class="seg"><button>Лёгкий</button><button class="on">Средний</button><button>Сложный</button><button>Эксперт</button></div>
+    <p class="desc">5&nbsp;с с любого места песни, варианты близки по году · очки ×1,5</p>
+    <div class="label">Категория</div>
+    <div class="cats">
+      <div class="cat"><svg class="i"><use href="#mic"/></svg><div><b>Поп-хиты</b><span>Рекорд 7 420</span></div></div>
+      <div class="cat"><svg class="i"><use href="#disc"/></svg><div><b>2000-е</b><span>Ещё не играли</span></div></div>
+      <div class="cat"><svg class="i"><use href="#phone"/></svg><div><b>2010-е</b><span>Рекорд 5 130</span></div></div>
+      <div class="cat"><svg class="i"><use href="#zap"/></svg><div><b>Рок</b><span>Ещё не играли</span></div></div>
+      <div class="cat"><svg class="i"><use href="#headphones"/></svg><div><b>Хип&#8209;хоп</b><span>Ещё не играли</span></div></div>
+      <div class="cat"><svg class="i"><use href="#crown"/></svg><div><b>Легенды</b><span>Рекорд 8 900</span></div></div>
+      <div class="cat wide"><svg class="i"><use href="#flag"/></svg><div><b>Русские хиты</b><span>Рекорд 6 010</span></div></div>
+    </div>
+  </div></div>
+</div>
+
+<div class="legend" aria-label="Цвета ответов">
+  <span class="chip" style="background:var(--good);color:var(--on-good)"><svg class="i"><use href="#check"/></svg>Угадано</span>
+  <span class="chip" style="background:var(--near);color:var(--on-near)"><svg class="i"><use href="#half"/></svg>Исполнитель верный</span>
+  <span class="chip" style="background:var(--bad);color:var(--on-bad)"><svg class="i"><use href="#x"/></svg>Мимо</span>
+  <span class="chip" style="background:var(--skip);color:var(--on-skip)"><svg class="i"><use href="#skip"/></svg>Пропуск</span>
+  <span class="chip" style="background:var(--ink);color:var(--on-ink)">Выбранная вкладка</span>
+  <span class="chip" style="background:var(--accent);color:var(--on-accent)"><svg class="i" style="fill:currentColor"><use href="#play"/></svg>Главное действие</span>
+</div>
+</body>
+</html>
