@@ -12,13 +12,14 @@ import { utcDay, dayNumber, dayDate, archiveDays, msUntilNextDay, formatCountdow
 import { unlockClip, loadSound, playSound, stopSound, soundLength } from "./clip.js";
 import { appleMusicUrl } from "./tracks.js";
 import { copyText, siteUrl } from "./share.js";
+import { icon, withIcon } from "./icons.js";
 import { $, show, showLoading, loadingNote, homeError } from "./ui.js";
 
 const TRIES = GUESS_STEPS.length;
 const NB = "\u00a0";
 // Значок и подпись у каждой строки: различить их можно и без цвета
 const ROW = {
-  wrong: ["✘", "мимо"], artist: ["◐", "исполнитель верный"], correct: ["✔", "угадано"], skip: ["⏭", ""]
+  wrong: ["x", "мимо"], artist: ["contrast", "исполнитель верный"], correct: ["check", "угадано"], skip: ["skip-forward", ""]
 };
 const num = n => String(+n.toFixed(1)).replace(".", ",");
 const secWord = n => !Number.isInteger(n) ? "секунды" : n === 1 ? "секунду" : n >= 2 && n <= 4 ? "секунды" : "секунд";
@@ -36,13 +37,13 @@ let goBack = null;
 /* ---- Карточка на главном экране ---- */
 const stateMark = s => !s ? "new" : s.done ? (s.won ? "won" : "lost") : s.guesses.length ? "started" : "new";
 const progress = g => stateMark(genreData(g.id).today);
-const MARK = { won: "✔", lost: "✘", started: "…", new: "" };
+const MARK = { won: "check", lost: "x", started: "ellipsis", new: "" }; // иконки
 const MARK_WORD = { won: ", угадано", lost: ", не угадано", started: ", начато", new: "" };
 export function renderGuessCard() {
   const done = GENRES.filter(g => genreData(g.id).today.done).length;
   const started = GENRES.find(g => progress(g) === "started");
   $("dc-num").textContent = "Песни дня #" + dayNumber();
-  $("dc-status").textContent = done === GENRES.length ? "Все сыграны ✔"
+  $("dc-status").textContent = done === GENRES.length ? "Все сыграны"
     : started ? "Продолжить: " + started.name : done ? `Сыграно ${done} из ${GENRES.length}` : "Новые песни!";
   renderFreeCard();
 }
@@ -126,7 +127,9 @@ function dayTile(genre, { day, num: n, state }, locked) {
   const b = document.createElement("button"), p = stateMark(state);
   const date = dayDate(day).toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" });
   b.className = "day " + p;
-  b.append(span("day-n", "#" + n), span("day-d", date), span("day-m", MARK[p] || "▶"));
+  const m = span("day-m", "");
+  m.append(icon(MARK[p] || "play"));
+  b.append(span("day-n", "#" + n), span("day-d", date), m);
   b.setAttribute("aria-label", `День ${n}, ${date}${MARK_WORD[p] || ", не сыгран"}`);
   if (G?.archive && G.day === day && G.genre === genre) b.setAttribute("aria-current", "true");
   else if (locked) { b.disabled = true; b.title = "Сначала закончите эту песню"; }
@@ -188,10 +191,11 @@ const isLocked = () => G.state.guesses.length > 0 && !G.state.done;
 
 function render() {
   const { genre, day, archive, free, state } = G, n = state.guesses.length;
-  $("g-num").textContent = free ? genre.name + " ∞" : `${archive ? "Архив: " : ""}${genre.name} #${dayNumber(day)}`;
+  if (free) withIcon($("g-num"), "infinity", genre.name, { after: true });
+  else $("g-num").textContent = `${archive ? "Архив: " : ""}${genre.name} #${dayNumber(day)}`;
   $("g-num").setAttribute("aria-label", free ? genre.name + ", без лимита" : $("g-num").textContent);
   $("g-next").hidden = free;
-  $("g-back").textContent = archive ? "← Дни" : "← Меню";
+  withIcon($("g-back"), "arrow-left", archive ? "Дни" : "Меню");
   $("g-back").setAttribute("aria-label", archive ? "К прошлым дням" : "В меню");
   $("g-left").textContent = state.done ? (state.won ? "Угадано!" : "Не угадано") : `Попытка ${n + 1}/${TRIES}`;
   renderTabs();
@@ -222,7 +226,8 @@ function renderTabs() {
     const b = document.createElement("button"), p = G.free ? "new" : progress(g), mark = MARK[p]; // отметки — только о песнях дня
     b.className = "g-tab " + p;
     const label = G.mix ? mixTab(g) : g.name;
-    b.textContent = label + (mark ? " " + mark : "");
+    b.textContent = label;
+    if (mark) b.append(icon(mark));
     b.setAttribute("aria-label", label + MARK_WORD[p]);
     if (g === G.genre) b.setAttribute("aria-current", "true");
     if (locked && (g !== G.genre || G.archive)) { b.disabled = true; b.title = "Сначала закончите эту песню"; }
@@ -262,10 +267,10 @@ function setPos(sec) {
 const clipSeconds = () => G.state.done ? GUESS_STEPS[TRIES - 1] : openSeconds(G.state);
 function renderPlay() {
   const on = playing === "clip";
-  $("g-play").textContent = on ? "■" : "▶";
+  withIcon($("g-play"), on ? "stop" : "play");
   $("g-play").setAttribute("aria-label", on ? "Остановить" : "Слушать " + seconds(clipSeconds()));
   $("g-hint").textContent = "Слушать " + seconds(clipSeconds());
-  $("ge-play").textContent = playing === "full" ? "■ Стоп" : "▶ 30" + NB + "секунд";
+  withIcon($("ge-play"), playing === "full" ? "stop" : "play", playing === "full" ? "Стоп" : "30" + NB + "секунд");
 }
 
 function renderTries() {
@@ -274,9 +279,11 @@ function renderTries() {
   for (let k = 0; k < (state.done ? state.guesses.length : TRIES); k++) {
     const g = state.guesses[k], li = document.createElement("li");
     if (g) {
-      const [icon, label] = ROW[g.type];
+      const [iconName, label] = ROW[g.type];
       li.className = g.type;
-      li.append(span("ic", icon), g.song ? songText(g.song, "tx") : span("tx", "Пропуск"));
+      const ic = span("ic", "");
+      ic.append(icon(iconName));
+      li.append(ic, g.song ? songText(g.song, "tx") : span("tx", "Пропуск"));
       if (label) li.append(span("tag", label));
     } else {
       li.className = k === state.guesses.length ? "now" : "empty";
@@ -337,7 +344,7 @@ function submit() {
   field.reset();
   render();
   const last = G.state.guesses[G.state.guesses.length - 1].type;
-  if (G.state.done) { say(G.state.won ? "Верно! 🎉" : "Попытки закончились"); openEnd(); return; }
+  if (G.state.done) { say(G.state.won ? "Верно!" : "Попытки закончились"); openEnd(); return; }
   say({ skip: "Пропуск. ", artist: "Исполнитель верный, песня другая. ", wrong: "Мимо! " }[last] +
     `Открыто ${seconds(openSeconds(G.state))}` + (isLastTry(G.state) ? ", последняя попытка" : ""));
 }

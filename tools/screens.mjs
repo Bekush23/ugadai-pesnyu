@@ -45,7 +45,12 @@ async function cdp(wsUrl) {
   const ws = new WebSocket(wsUrl);
   await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
   let id = 0; const wait = new Map();
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); }
+    // Ошибки страницы печатаем: скриншот «без кнопок» обычно значит упавший JS
+    if (m.method === "Runtime.exceptionThrown") console.error("✗ ошибка в странице:", m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  };
   const send = (method, params = {}) => new Promise((ok, fail) => {
     const n = ++id; wait.set(n, m => m.error ? fail(new Error(method + ": " + m.error.message)) : ok(m.result));
     ws.send(JSON.stringify({ id: n, method, params }));

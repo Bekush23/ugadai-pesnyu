@@ -2,7 +2,7 @@
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
-    return "Скопировано! Вставьте в чат 🙂";
+    return "Скопировано! Вставьте в чат";
   } catch {
     // Запасной способ для старых браузеров и страниц без https
     const ta = document.createElement("textarea");
@@ -12,7 +12,7 @@ export async function copyText(text) {
     let ok = false;
     try { ok = document.execCommand("copy"); } catch {}
     ta.remove();
-    return ok ? "Скопировано! Вставьте в чат 🙂" : "Не удалось скопировать. Текст: " + text;
+    return ok ? "Скопировано! Вставьте в чат" : "Не удалось скопировать. Текст: " + text;
   }
 }
 

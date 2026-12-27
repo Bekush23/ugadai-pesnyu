@@ -14,9 +14,23 @@ import "./cyrillic.test.js";
 import "./played.test.js";
 import "./levels.test.js";
 import "./survival.test.js";
+import "./icons.test.js";
 
 const out = globalThis.print || globalThis.console.log;
 const results = await run();
+// Только в Node: синтаксис всех файлов игры. Экранные модули (ui.js, main.js…) тесты не импортируют,
+// и опечатка в них иначе всплыла бы только в браузере
+if (globalThis.process?.versions?.node) {
+  const { execFileSync } = await import("node:child_process");
+  const { readdirSync } = await import("node:fs");
+  const dir = new URL("../js/", import.meta.url);
+  for (const f of readdirSync(dir).filter(f => f.endsWith(".js"))) {
+    let error = "";
+    try { execFileSync(process.execPath, ["--check", new URL(f, dir).pathname], { stdio: "pipe" }); }
+    catch (e) { error = String(e.stderr).split("\n").slice(0, 3).join(" "); }
+    results.push({ name: "синтаксис js/" + f, ok: !error, error });
+  }
+}
 for (const r of results) out((r.ok ? "  ✔ " : "  ✘ ") + r.name + (r.ok ? "" : "\n      " + r.error));
 const failed = results.filter(r => !r.ok).length;
 out(failed ? `\nУПАЛО: ${failed} из ${results.length}` : `\nВсе ${results.length} тестов прошли`);

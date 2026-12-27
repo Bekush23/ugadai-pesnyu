@@ -4,6 +4,7 @@ import { setClipLevel } from "./clip.js";
 import { loadSettings, saveSettings, loadRecords, loadDaily, loadGuess } from "./storage.js";
 import { isSilent, toggleSound, slideVolume } from "./sound-state.js";
 import { $ } from "./ui.js";
+import { withIcon } from "./icons.js";
 
 let settings = loadSettings();
 let adjustable = true; // уточняется в initSound
@@ -13,7 +14,7 @@ function apply() {
   audio.setMuted(settings.muted);
   const silent = isSilent(settings, adjustable);
   setClipLevel(silent ? 0 : adjustable ? settings.volume : 1);
-  $("snd-btn").textContent = silent ? "🔇" : "🔊";
+  withIcon($("snd-btn"), silent ? "volume-x" : "volume-2");
   $("snd-btn").setAttribute("aria-label", silent ? "Включить звук" : "Выключить звук");
   $("snd-vol").value = settings.muted ? 0 : Math.round(settings.volume * 100);
 }

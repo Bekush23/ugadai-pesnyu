@@ -37,7 +37,7 @@
   <div class="topbar">
     <button class="tb-btn" id="help-btn" aria-haspopup="dialog">Как играть</button>
     <div class="snd">
-      <button class="tb-btn" id="snd-btn" aria-label="Выключить звук">🔊</button>
+      <button class="tb-btn" id="snd-btn" aria-label="Выключить звук"></button>
       <input type="range" id="snd-vol" min="0" max="100" step="5" value="100" aria-label="Громкость" hidden>
     </div>
   </div>
@@ -49,7 +49,7 @@
       <h1>Угадай песню</h1>
       <p>Узнаете хит с первых секунд?</p>
     </div>
-    <div class="record-pill" id="home-record">🏆 Рекорд: 0</div>
+    <div class="record-pill" id="home-record">Рекорд: 0</div>
 
     <button class="daily-card" id="daily-card">
       <span class="dc-top"><span class="dc-badge" id="dc-num">Песни дня</span><span class="dc-status" id="dc-status"></span></span>
@@ -58,7 +58,7 @@
     </button>
 
     <div class="free-card">
-      <div class="dc-top"><h2 class="fc-title"><span aria-hidden="true">∞</span> Без лимита</h2><span class="dc-status" id="fc-status"></span></div>
+      <div class="dc-top"><h2 class="fc-title" data-icon="infinity">Без лимита</h2><span class="dc-status" id="fc-status"></span></div>
       <p class="dc-sub">Случайные песни подряд, сколько захотите</p>
       <div class="g-mode" id="fc-mix" role="group" aria-label="Какие песни"></div>
       <button class="btn accent block" id="fc-play">Играть</button>
@@ -73,7 +73,7 @@
     <div class="cats" id="cats"></div>
 
     <div class="artist-box" id="artist-box">
-      <label for="artist-input">🎧 Или своя игра по артисту</label>
+      <label for="artist-input" data-icon="user">Или своя игра по артисту</label>
       <div class="row">
         <input type="text" id="artist-input" placeholder="Например, Coldplay" autocomplete="off" enterkeyhint="go">
         <button class="btn accent" id="artist-go">Играть</button>
@@ -88,7 +88,7 @@
   <!-- Угадывание по попыткам: песни дня по жанрам -->
   <section class="screen" id="scr-guess">
     <div class="hud">
-      <button class="chip back" id="g-back">← Меню</button>
+      <button class="chip back" id="g-back">Меню</button>
       <div class="chip" id="g-num"></div>
       <div class="chip" id="g-left"></div>
     </div>
@@ -101,7 +101,7 @@
     <div class="stage d-stage">
       <div class="g-bar" id="g-bar" aria-hidden="true"></div>
       <div class="d-times"><span id="g-time"></span><span id="g-max"></span></div>
-      <button class="d-play" id="g-play">▶</button>
+      <button class="d-play" id="g-play"></button>
       <div class="d-hint" id="g-hint" aria-hidden="true"></div>
     </div>
     <div class="d-msg" id="g-msg" aria-live="polite"></div>
@@ -113,9 +113,9 @@
         <ul class="ac-list" id="g-list" role="listbox" aria-label="Песни"></ul>
       </div>
       <div class="g-picked" id="g-picked" hidden>
-        <span aria-hidden="true">♪</span>
+        <span data-icon="music"></span>
         <span class="g-picked-song" id="g-picked-song"></span>
-        <button type="button" id="g-clear" aria-label="Очистить выбор">✕</button>
+        <button type="button" id="g-clear" aria-label="Очистить выбор" data-icon="x"></button>
       </div>
       <button type="submit" class="btn accent block" id="g-action"></button>
     </form>
@@ -134,7 +134,7 @@
   <!-- Все прошедшие дни жанра -->
   <section class="screen" id="scr-archive">
     <div class="hud">
-      <button class="chip back" id="arch-back">← Сегодня</button>
+      <button class="chip back" id="arch-back" data-icon="arrow-left">Сегодня</button>
       <div class="chip" id="arch-sum"></div>
     </div>
     <nav class="g-tabs" id="arch-tabs" aria-label="Жанры"></nav>
@@ -157,18 +157,18 @@
   <section class="screen" id="scr-game">
     <div class="hud">
       <div class="chip" id="hud-round">Раунд 1/10</div>
-      <div class="chip streak" id="hud-streak">🔥 ×0</div>
+      <div class="chip streak" id="hud-streak">×0</div>
       <div class="chip score" id="hud-score">0</div>
     </div>
     <div class="cat-label" id="hud-cat"></div>
 
     <div class="stage" id="stage">
       <div class="eq" id="eq" aria-hidden="true"></div>
-      <button class="d-play tap-play" id="tap-play" aria-label="Слушать отрывок">▶</button>
+      <button class="d-play tap-play" id="tap-play" aria-label="Слушать отрывок" data-icon="play"></button>
       <div class="stage-msg" id="stage-msg">Слушайте…</div>
       <div class="timer" id="timer"><i id="timer-bar"></i></div>
       <div class="time-num" id="time-num">10.0</div>
-      <button class="link-btn replay" id="replay" hidden>▶ Ещё раз</button>
+      <button class="link-btn replay" id="replay" data-icon="rotate-ccw" hidden>Ещё раз</button>
     </div>
 
     <div class="options" id="options"></div>
@@ -181,9 +181,9 @@
         <ul class="ac-list" id="x-list" role="listbox" aria-label="Песни"></ul>
       </div>
       <div class="g-picked" id="x-picked" hidden>
-        <span aria-hidden="true">♪</span>
+        <span data-icon="music"></span>
         <span class="g-picked-song" id="x-picked-song"></span>
-        <button type="button" id="x-clear" aria-label="Очистить выбор">✕</button>
+        <button type="button" id="x-clear" aria-label="Очистить выбор" data-icon="x"></button>
       </div>
       <div class="d-msg" id="x-msg" aria-live="polite"></div>
       <button type="submit" class="btn accent block" id="x-action" disabled>Ответить</button>
@@ -201,7 +201,7 @@
       </div>
       <div class="acts">
         <a class="am-badge" id="rv-link" target="_blank" rel="noopener"><img src="assets/apple-music-badge.svg" alt="Listen on Apple Music" width="140" height="41"></a>
-        <button class="btn" id="rv-next">Дальше →</button>
+        <button class="btn" id="rv-next">Дальше</button>
       </div>
     </div>
     <button class="link-btn" id="quit">Выйти в меню</button>
@@ -214,7 +214,7 @@
       <div class="big" id="res-score">0</div>
       <div class="label" id="res-unit">очков</div>
       <div style="height:10px"></div>
-      <div class="newrec" id="res-newrec">🏆 Новый рекорд!</div>
+      <div class="newrec" id="res-newrec" data-icon="trophy">Новый рекорд!</div>
       <div style="color:var(--muted);font-size:14px" id="res-best"></div>
       <div class="stats">
         <div class="stat"><b id="res-correct">0/10</b><span>угадано</span></div>
@@ -238,10 +238,10 @@
   <h3>Песни дня</h3>
   <p>По песне в восьми жанрах, зарубежных и русских, у всех одинаковые. Пять попыток: отрывок растёт от 0,1 до 15&nbsp;секунд. Начните вводить название или исполнителя и выберите песню из списка.</p>
   <ul class="help-rows">
-    <li><b class="good">✔</b> угадали</li>
-    <li><b class="near">◐</b> исполнитель верный, песня другая</li>
-    <li><b class="bad">✘</b> мимо</li>
-    <li><b>⏭</b> пропуск</li>
+    <li><b class="good" data-icon="check"></b> угадали</li>
+    <li><b class="near" data-icon="contrast"></b> исполнитель верный, песня другая</li>
+    <li><b class="bad" data-icon="x"></b> мимо</li>
+    <li><b data-icon="skip-forward"></b> пропуск</li>
   </ul>
   <h3>Прошлые дни и «Без лимита»</h3>
   <p>Пропущенные дни ждут внизу экрана. «Без лимита» — случайные песни подряд: на главном экране из всех жанров, во вкладках из одного. На серию это не влияет.</p>
@@ -262,7 +262,7 @@
 
 <!-- Окно в конце песни -->
 <dialog class="help g-end" id="g-end" aria-labelledby="ge-title">
-  <button class="ge-close" id="ge-close" aria-label="Закрыть">✕</button>
+  <button class="ge-close" id="ge-close" aria-label="Закрыть" data-icon="x"></button>
   <div class="verdict" id="ge-verdict"></div>
   <div class="ge-song">
     <img id="ge-img" alt="">

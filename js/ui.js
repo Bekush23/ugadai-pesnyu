@@ -3,7 +3,8 @@
 import { CLIP_SEC } from "./config.js";
 import { isArtistMode, levelSuffix } from "./game.js";
 import { LEVELS, LEVEL_IDS, describeLevel } from "./levels.js";
-import { isSurvival, survivalKey, survivedRounds, roundsWord, hearts, SURVIVAL_LIVES } from "./survival.js";
+import { isSurvival, survivalKey, survivedRounds, roundsWord, SURVIVAL_LIVES } from "./survival.js";
+import { icon, withIcon, CAT_ICONS } from "./icons.js";
 import { appleMusicUrl } from "./tracks.js";
 import { reducedMotion, scrollBehavior } from "./motion.js";
 
@@ -20,11 +21,11 @@ export function show(screenId) {
 /* ---- Главный экран ----
    classic: { mode: "rounds" | "survival", level } — что выбрано в блоке «Классика»;
    onClassic(next) — игрок переключил режим или уровень */
-const MODES = [{ id: "rounds", name: "10 раундов" }, { id: "survival", name: "❤️ Выживание" }];
+const MODES = [{ id: "rounds", name: "10 раундов" }, { id: "survival", name: "Выживание", icon: "heart" }];
 function segments(box, items, now, onPick) {
   box.replaceChildren(...items.map(it => {
     const b = document.createElement("button");
-    b.textContent = it.name;
+    if (it.icon) withIcon(b, it.icon, it.name); else b.textContent = it.name;
     b.setAttribute("aria-pressed", String(it.id === now));
     b.onclick = () => { onPick(it.id); box.querySelector('[aria-pressed="true"]')?.focus(); };
     return b;
@@ -42,9 +43,9 @@ export function renderHome(cats, records, onPick, classic = { mode: "rounds", le
   const best = id => survival ? records[survivalKey(id)] || 0 : records[id + sfx] || 0;
   if (survival) {
     const top = Math.max(0, ...Object.keys(cats).map(best));
-    $("home-record").textContent = "🏆 Выживание: " + (top ? roundsWord(top) : "ещё не играли");
+    withIcon($("home-record"), "trophy", "Выживание: " + (top ? roundsWord(top) : "ещё не играли"));
   } else {
-    $("home-record").textContent = `🏆 Рекорд${classic.level === "easy" ? "" : " · " + LEVELS[classic.level].name.toLowerCase()}: ` + fmt(records["all" + sfx] || 0);
+    withIcon($("home-record"), "trophy", `Рекорд${classic.level === "easy" ? "" : " · " + LEVELS[classic.level].name.toLowerCase()}: ` + fmt(records["all" + sfx] || 0));
   }
   const wrap = $("cats");
   wrap.innerHTML = "";
@@ -53,7 +54,7 @@ export function renderHome(cats, records, onPick, classic = { mode: "rounds", le
     b.className = "cat";
     b.style.setProperty("--c", c.c);
     b.innerHTML = '<span class="em"></span><span><div class="nm"></div><div class="rc"></div></span>';
-    b.querySelector(".em").textContent = c.em;
+    b.querySelector(".em").append(icon(CAT_ICONS[id] || "music"));
     b.querySelector(".nm").textContent = c.name;
     const r = best(id);
     b.querySelector(".rc").textContent = !r ? "Ещё не играли" : "Рекорд: " + (survival ? roundsWord(r) : fmt(r));
@@ -98,18 +99,18 @@ export function renderHud(game, clipSec = null) {
   const st = $("hud-streak");
   if (isSurvival(game)) {
     $("hud-round").textContent = `Раунд ${game.round + 1}`;
-    st.textContent = hearts(game.lives);
+    st.replaceChildren(...Array.from({ length: SURVIVAL_LIVES }, (_, k) => icon("heart", k < game.lives ? "life" : "life lost")));
     st.setAttribute("aria-label", `Жизней: ${game.lives} из ${SURVIVAL_LIVES}`);
     st.classList.add("lives");
     st.classList.remove("on");
-    $("hud-score").textContent = `⏱ ${clipSec ?? "—"}\u00a0с`;
+    withIcon($("hud-score"), "timer", `${clipSec ?? "—"}\u00a0с`);
     return;
   }
   $("hud-round").textContent = `Раунд ${Math.min(game.round + 1, game.total)}/${game.total}`;
   $("hud-score").textContent = fmt(game.score);
   st.removeAttribute("aria-label");
   st.classList.remove("lives");
-  st.textContent = "🔥 ×" + game.streak;
+  withIcon(st, "flame", "×" + game.streak);
   st.classList.toggle("on", game.streak >= 2);
 }
 
@@ -192,7 +193,7 @@ export function renderReveal(result, isLast) {
     else if (j === result.choice) b.classList.add("wrong");
     else b.classList.add("dim");
   });
-  setStageMsg(ok ? "Верно! 🎉" : timeout ? "Время вышло ⏰" : partial ? "Исполнитель верный, песня другая" : "Мимо 😬");
+  setStageMsg(ok ? "Верно!" : timeout ? "Время вышло" : partial ? "Исполнитель верный, песня другая" : "Мимо");
 
   $("rv-img").src = track.art;
   $("rv-img").alt = "Обложка: " + track.title;
@@ -205,7 +206,7 @@ export function renderReveal(result, isLast) {
   $("rv-song").textContent = track.title;
   $("rv-art").textContent = track.artist;
   $("rv-link").href = appleMusicUrl(track);
-  $("rv-next").textContent = isLast ? "Итоги →" : "Дальше →";
+  withIcon($("rv-next"), "arrow-right", isLast ? "Итоги" : "Дальше", { after: true });
   $("reveal").classList.add("show");
   announce(`${v.textContent}${ok ? ` +${pts} очков.` : ""} Это ${track.title}, ${track.artist}.`.replace(/^(Не успели|Неправильно)/, "$1."));
   setTimeout(() => $("reveal").scrollIntoView({ behavior: scrollBehavior(), block: "nearest" }), 50);
@@ -239,7 +240,8 @@ export function renderResult({ game, label, isNew, prevBest, avg }) {
     d.querySelector("img").src = h.track.art.replace("600x600", "100x100");
     d.querySelector(".tx").textContent = `${h.track.title} — ${h.track.artist}`;
     const b = d.querySelector("b");
-    b.textContent = h.ok ? (survival ? "✓" : "+" + h.pts) : "✕";
+    if (h.ok && !survival) b.textContent = "+" + h.pts; else b.append(icon(h.ok ? "check" : "x"));
+    b.setAttribute("aria-label", h.ok ? "угадано" : "мимо");
     b.className = h.ok ? "ok" : "no";
     sum.appendChild(d);
   });

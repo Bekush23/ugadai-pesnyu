@@ -15,6 +15,7 @@ import * as audio from "./audio.js";
 import * as ui from "./ui.js";
 import { loadVisual, startVisual, stopVisual } from "./visualizer.js";
 import { initSound, initHelp } from "./sound-ui.js";
+import { hydrateIcons } from "./icons.js";
 import { copyText, siteUrl } from "./share.js";
 import { initInstall } from "./install.js";
 import { openGuess, openMix, renderGuessCard } from "./guess-ui.js";
@@ -355,6 +356,7 @@ document.addEventListener("keydown", e => {
 });
 
 ui.buildEqualizer();
+hydrateIcons(); // значки из разметки (data-icon) — до первой отрисовки
 initSound();
 initHelp();
 initInstall();

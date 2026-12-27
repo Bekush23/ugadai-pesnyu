@@ -174,7 +174,7 @@
   .stat b{display:block;font-family:var(--f-head);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
   .stat span{font-size:12px;color:var(--muted)}
   .newrec{display:none;padding:10px 18px;border-radius:999px;background:var(--near);color:var(--on-near);font-weight:700;animation:pulse 1s ease-in-out infinite alternate}
-  .newrec.show{display:inline-block}
+  .newrec.show{display:inline-flex}
   @keyframes pulse{to{transform:scale(1.06)}}
   .final .btns{display:grid;gap:10px;width:100%}
   .summary{width:100%;margin-top:18px;text-align:left;display:grid;gap:6px}
@@ -422,3 +422,30 @@
   .x-form{margin-top:4px}
   .x-form[hidden]{display:none}
   .hud .lives{letter-spacing:.05em}
+
+  /* ===== Иконки Lucide (js/icons.js) ===== */
+  .i{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+  .i.fill{fill:currentColor}
+  .chip,.record-pill,.newrec,.g-tab{display:inline-flex;align-items:center;justify-content:center;gap:.35em}
+  .fc-title,.artist-box label{display:flex;align-items:center;gap:8px}
+  .g-mode button{display:flex;align-items:center;justify-content:center;gap:6px}
+  .g-mode button .i{width:15px;height:15px}
+  .stage .replay{display:flex;align-items:center;gap:6px;width:fit-content}
+  .g-tab .i{width:15px;height:15px;stroke-width:2.5}
+  .g-tab.won .i,.g-tab.lost .i,.g-tab.started .i{color:inherit}
+  #snd-btn{display:grid;place-items:center}
+  #snd-btn .i,.ge-close .i,.g-picked button .i{width:22px;height:22px}
+  .d-play .i{width:.95em;height:.95em}
+  .d-play .i-play{margin-left:.12em}  /* треугольник визуально по центру круга */
+  .cat .em .i{width:24px;height:24px;stroke-width:1.75}
+  .d-tries li .ic{display:grid;place-items:center}
+  .d-tries li .ic .i{width:17px;height:17px;stroke-width:2.5}
+  .day-m .i{width:16px;height:16px;stroke-width:2.5}
+  .help-rows b .i{width:17px;height:17px;stroke-width:2.5}
+  .summary b{display:grid;place-items:center;min-width:24px}
+  .summary b .i{width:18px;height:18px;stroke-width:2.5}
+  .hud .i-flame{color:var(--accent)}
+  .hud .streak.lives{gap:3px;opacity:1}
+  .hud .lives .i{width:18px;height:18px;color:var(--bad)}
+  .hud .lives .i.lost{color:var(--line);fill:none}
+  .g-picked > span[data-icon] .i{width:18px;height:18px}
