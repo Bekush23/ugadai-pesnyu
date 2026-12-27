@@ -51,7 +51,7 @@
   <!-- Главный экран: песни дня крупно, дальше два режима и игра по артисту. Все переключатели — на экранах режимов -->
   <section class="screen active" id="scr-home">
     <div class="tally-row">
-      <p class="tally" id="home-tally"></p>
+      <button class="tally" id="home-tally"></button>
       <button class="ach-chip" id="ach-link"></button>
     </div>
 
@@ -138,6 +138,17 @@
     <h2 class="scr-title">Достижения</h2>
     <p class="scr-sub" id="ach-sum"></p>
     <div id="ach-groups"></div>
+  </section>
+
+  <!-- Моя статистика: сводка по всем режимам, см. playerStats в js/achievements.js -->
+  <section class="screen" id="scr-stats">
+    <div class="hud"><button class="chip back" id="st-back" data-icon="arrow-left" aria-label="В меню">Меню</button></div>
+    <h2 class="scr-title">Моя статистика</h2>
+    <p class="scr-sub" id="st-sub"></p>
+    <div class="ps-tiles" id="st-tiles"></div>
+    <p class="label">Рекорды классики</p>
+    <ul class="ps-list" id="st-classic"></ul>
+    <button class="row-link" id="st-ach"></button>
   </section>
 
   <!-- Угадывание по попыткам: песни дня по жанрам -->

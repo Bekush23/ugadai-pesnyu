@@ -1,5 +1,6 @@
-/* Экран «Достижения» и строка о них на главном. Условия и прогресс — в achievements.js */
-import { evaluate, GROUPS, notices } from "./achievements.js";
+/* Экраны «Достижения» и «Моя статистика», строка о достижениях на главном и уведомления.
+   Условия, прогресс и расчёты — в achievements.js */
+import { evaluate, GROUPS, notices, playerStats, plural } from "./achievements.js";
 import { allGenreData } from "./guess-store.js";
 import { loadRecords, loadFeats, saveFeats, loadClassicCorrect } from "./storage.js";
 import { icon, withIcon } from "./icons.js";
@@ -113,4 +114,41 @@ export function checkAchievements() {
   queue.push(...toasts);
   if (!busy && queue.length) next();
   return list;
+}
+
+/* ---- «Моя статистика» ---- */
+function tile(value, label, { small = false, hint = "" } = {}) {
+  const d = el("div", "ps-tile" + (small ? " text" : ""));
+  d.append(el("b", "", value), el("span", "", label));
+  if (hint) d.append(el("span", "ps-hint", hint));
+  return d;
+}
+export function renderPlayerStats(list = currentAchievements()) {
+  const s = playerStats(loadContext());
+  $("st-sub").textContent = s.guessed
+    ? "Все режимы вместе: песни дня, архив, «Без лимита» и классика."
+    : "Пока пусто. Угадайте первую песню дня — и здесь начнёт собираться ваша музыкальная история.";
+  $("st-tiles").replaceChildren(
+    tile(num(s.guessed), plural(s.guessed, "песня угадана", "песни угадано", "песен угадано")),
+    tile(num(s.bestStreak), "лучшая серия дней", { hint: s.bestStreak ? "" : "Играйте песни дня каждый день" }),
+    tile(s.avgTry == null ? "—" : s.avgTry.toFixed(1).replace(".", ","), "средняя попытка в песнях дня",
+      { hint: s.avgTry == null ? "Появится после первой угаданной" : "из 5: чем меньше, тем раньше узнали" }),
+    s.favorite
+      ? tile(s.favorite.name, "любимый жанр", { small: true, hint: `угадано песен: ${num(s.favorite.won)}` })
+      : tile("—", "любимый жанр", { hint: "Жанр, где угадано больше всего" })
+  );
+  const row = (name, main, sub) => {
+    const li = el("li", "ps-row");
+    const tx = el("span", "ps-name", name);
+    if (sub) tx.append(el("span", "ps-sub", sub));
+    li.append(tx, el("b", main ? "" : "none", main || "нет рекорда"));
+    return li;
+  };
+  $("st-classic").replaceChildren(
+    ...s.classic.map(l => row(l.name, l.score ? `${num(l.score)} ${plural(l.score, "очко", "очка", "очков")}` : "",
+      l.best ? `лучшая партия: ${l.best} из 10` : "")),
+    row("Выживание", s.survival ? `${num(s.survival)} ${plural(s.survival, "раунд", "раунда", "раундов")}` : "", "")
+  );
+  const done = list.filter(a => a.done).length;
+  $("st-ach").replaceChildren(icon("award"), el("span", "grow", "Достижения"), el("span", "muted", `${done} / ${list.length}`), icon("chevron-right"));
 }

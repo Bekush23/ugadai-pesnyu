@@ -65,13 +65,14 @@ export function renderGuessCard(onOpen) {
   renderTally();
 }
 
-/* Общий счёт: «Угадано песен: N · Серия дней: N»; пока ничего не угадано — подсказка */
+/* Общий счёт: «Угадано песен: N · Серия дней: N»; пока ничего не угадано — подсказка. Нажатие — «Моя статистика» */
 function renderTally() {
   const all = allGenreData(), guessed = guessedTotal(all) + loadClassicCorrect(), streak = dayStreak(all, utcDay());
   const el = $("home-tally");
-  if (!guessed && !streak) { el.textContent = "Угадайте первую песню — здесь появится счёт"; return; }
+  el.setAttribute("aria-label", "Моя статистика");
+  if (!guessed && !streak) { el.replaceChildren("Угадайте первую песню — здесь появится счёт", icon("chevron-right")); return; }
   const b = n => { const x = document.createElement("b"); x.textContent = n.toLocaleString("ru-RU"); return x; };
-  el.replaceChildren("Угадано песен: ", b(guessed), " · Серия дней: ", b(streak));
+  el.replaceChildren("Угадано песен: ", b(guessed), " · Серия дней: ", b(streak), icon("chevron-right"));
 }
 
 /* ---- Экран «Без лимита»: смеси (все, зарубежные, русские) и жанры по отдельности ---- */

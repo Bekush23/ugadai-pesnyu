@@ -63,6 +63,8 @@ const SCREENS = {
     })()`], full: true },
   expert: { reset: setClassic("rounds", "expert"), steps: playCat, wait: 5000 },
   ach: { reset: veteran, steps: [click("#ach-link")], full: true },
+  stats: { reset: veteran, steps: [click("#home-tally")], full: true },
+  statsnew: { steps: [click("#home-tally")], full: true },
   achnew: { steps: [click("#ach-link")], full: true },
   homevet: { reset: veteran, steps: [], wait: 900 },
   toastend: { reset: sixDays, steps: [openDaily, `for (let i = 0; i < 5; i++) { document.getElementById("g-action")?.click(); }`], wait: 1200 }
