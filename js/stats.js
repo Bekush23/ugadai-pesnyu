@@ -50,6 +50,16 @@ export function averageTries(stats) {
   return stats.won ? stats.dist.reduce((sum, n, i) => sum + n * (i + 1), 0) / stats.won : null;
 }
 
+/* График попыток появляется с CHART_MIN сыгранных: до этого столбики почти пустые.
+   → подсказка вместо графика или null. free — «Без лимита» (считаем песни, а не дни) */
+export const CHART_MIN = 3;
+export function chartHint(played, { free = false } = {}) {
+  const left = CHART_MIN - played;
+  if (left <= 0) return null;
+  const word = free ? (left === 1 ? "песню" : "песни") : (left === 1 ? "день" : "дня");
+  return `Сыграйте ещё ${left} ${word}, чтобы увидеть график попыток`;
+}
+
 /* Статистика архива: только дни, сыгранные не вовремя */
 export function archiveStats(days) {
   return Object.values(days).filter(d => d.done && !d.live).reduce((s, d) => count(s, d, 0), emptyStats());

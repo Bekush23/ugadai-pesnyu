@@ -1,6 +1,6 @@
 /* Тесты статистики по жанрам и переноса прежней «Песни дня» */
 import { test, assert, assertEqual } from "./harness.js";
-import { guessedTotal, dayStreak, visibleStreak, winRate, emptyStats, countDay, countFree, averageTries, archiveStats, rollGenre, fitDist, migrateDaily } from "../js/stats.js";
+import { guessedTotal, dayStreak, chartHint, visibleStreak, winRate, emptyStats, countDay, countFree, averageTries, archiveStats, rollGenre, fitDist, migrateDaily } from "../js/stats.js";
 import { newGuessState, applyTry } from "../js/guess.js";
 import { genreData, saveToday, saveArchive, saveFree, startFree } from "../js/guess-store.js";
 import { genreById, songOfDay } from "../js/genres.js";
@@ -183,4 +183,12 @@ test("счёт: серия дней — подряд, в любом жанре, 
   // Архивный день (сыгран не вовремя) серию не продлевает
   assertEqual(dayStreak({ rock: { today: newGuessState(D), days: { [D - 1]: day(D - 1, true, false) } } }, D), 0);
   assertEqual(dayStreak({}, D), 0);
+});
+
+test("пустая статистика: подсказка вместо графика, пока сыграно меньше 3", () => {
+  assertEqual(chartHint(0), "Сыграйте ещё 3 дня, чтобы увидеть график попыток");
+  assertEqual(chartHint(2), "Сыграйте ещё 1 день, чтобы увидеть график попыток");
+  assertEqual(chartHint(1, { free: true }), "Сыграйте ещё 2 песни, чтобы увидеть график попыток");
+  assertEqual(chartHint(3), null);
+  assertEqual(chartHint(40), null);
 });

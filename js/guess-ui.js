@@ -7,7 +7,7 @@ import { loadGenreTrack, loadFreeTrack, allSongs } from "./catalog.js";
 import { createSongInput, songText } from "./song-input.js";
 import { newGuessState, applyTry, openSeconds, isLastTry, alreadyGuessed, actionFor, shareGuessText } from "./guess.js";
 import { genreData, allGenreData, saveToday, saveArchive, startFree, saveFree } from "./guess-store.js";
-import { averageTries, visibleStreak, winRate, archiveStats, guessedTotal, dayStreak } from "./stats.js";
+import { averageTries, visibleStreak, winRate, archiveStats, guessedTotal, dayStreak, chartHint } from "./stats.js";
 import { utcDay, dayNumber, dayDate, archiveDays, msUntilNextDay, formatCountdown } from "./days.js";
 import { unlockClip, loadSound, playSound, stopSound, soundLength } from "./clip.js";
 import { appleMusicUrl } from "./tracks.js";
@@ -407,8 +407,11 @@ function openEnd() {
     d.append(b, span("", label));
     return d;
   }));
+  // Пока сыграно мало — подсказка вместо столбиков с нулями
+  const hint = chartHint(stats.played, { free });
+  if (hint) { $("ge-dist").replaceChildren(Object.assign(document.createElement("p"), { className: "d-hint-chart", textContent: hint })); }
   const max = Math.max(1, ...stats.dist);
-  $("ge-dist").replaceChildren(...stats.dist.map((n, k) => {
+  if (!hint) $("ge-dist").replaceChildren(...stats.dist.map((n, k) => {
     const r = document.createElement("div"), b = span("b", n);
     const now = state.won && state.guesses.length === k + 1 && !(archive && state.live);
     r.className = "r";
