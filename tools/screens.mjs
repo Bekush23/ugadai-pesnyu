@@ -64,6 +64,8 @@ const SCREENS = {
   expert: { reset: setClassic("rounds", "expert"), steps: playCat, wait: 5000 },
   ach: { reset: veteran, steps: [click("#ach-link")], full: true },
   stats: { reset: veteran, steps: [click("#home-tally")], full: true },
+  docach: { reset: veteran, steps: [click("#ach-link")], wait: 4500 },
+  docstats: { reset: veteran, steps: [click("#home-tally")], wait: 4500 },
   statsnew: { steps: [click("#home-tally")], full: true },
   achnew: { steps: [click("#ach-link")], full: true },
   homevet: { reset: veteran, steps: [], wait: 900 },
