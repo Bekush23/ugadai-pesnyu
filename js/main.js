@@ -5,7 +5,7 @@ import { buildCategoryPool, buildArtistPool } from "./catalog.js";
 import { ItunesError } from "./itunes.js";
 import { loadRecords, saveRecords, loadPlayed, savePlayed, loadClassic, saveClassic, addClassicCorrect, loadFeats, saveFeats } from "./storage.js";
 import { applyClassicBest } from "./achievements.js";
-import { renderAchievements, renderAchievementsLink } from "./achievements-ui.js";
+import { renderAchievements, renderAchievementsLink, checkAchievements } from "./achievements-ui.js";
 import { beginGame, rememberRound } from "./played.js";
 import { LEVEL_IDS, clipStart } from "./levels.js";
 import { createSurvival, isSurvival, survivalClip, loseLifeIf, nextSurvivalRound, survivedRounds, applySurvivalRecord, shareSurvivalText } from "./survival.js";
@@ -93,7 +93,7 @@ function goHome() {
   renderGuessCard(goHome);
   withIcon($("free-go"), "chevron-right", freeSummary(), { after: true });
   withIcon($("classic-go"), "chevron-right", ui.classicLabel(classic), { after: true });
-  renderAchievementsLink();
+  renderAchievementsLink(checkAchievements());
   ui.homeError("");
   ui.show("scr-home");
 }
@@ -325,6 +325,7 @@ function finish() {
   saveFeats({ ...feats, classicBest: applyClassicBest(feats.classicBest, game) });
   ui.renderResult({ game, label: modeLabel(), isNew, prevBest, avg: averageTime(game) });
   if (isNew) ui.confetti();
+  checkAchievements();
 }
 
 /* ---- События ---- */

@@ -45,6 +45,8 @@
     </div>
   </div>
   <div class="sr-only" id="live" role="status" aria-live="polite"></div>
+  <!-- Уведомление об открытом достижении. Без aria-live: show() очищает такие при смене экрана; role="status" и так вежливо озвучивается -->
+  <div class="toast" id="toast" role="status" popover="manual"></div>
 
   <!-- Главный экран: песни дня крупно, дальше два режима и игра по артисту. Все переключатели — на экранах режимов -->
   <section class="screen active" id="scr-home">

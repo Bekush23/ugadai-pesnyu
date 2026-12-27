@@ -1,6 +1,6 @@
 /* Тесты достижений и «Моей статистики»: всё считается из уже сохранённых данных */
 import { test, assert, assertEqual } from "./harness.js";
-import { evaluate, unlockedIds, newlyUnlocked, applyClassicBest, playerStats, genreWins, firstNoteWins,
+import { evaluate, unlockedIds, newlyUnlocked, notices, applyClassicBest, playerStats, genreWins, firstNoteWins,
   bestGenreDay, archiveDays, bestFreeStreak, bestSurvival, ACHIEVEMENTS, GENRE_FEATS } from "../js/achievements.js";
 import { bestDayStreak, emptyStats } from "../js/stats.js";
 import { normalizeFeats } from "../js/storage.js";
@@ -135,4 +135,18 @@ test("Моя статистика: всего, лучшая серия, люби
   assertEqual(s.survival, 14);
   const empty = playerStats({});
   assertEqual([empty.guessed, empty.bestStreak, empty.favorite, empty.avgTry, empty.survival], [0, 0, null, null, 0]);
+});
+
+test("Уведомления: первый запуск — одна сводка за прошлые игры, потом по одному", () => {
+  const list = evaluate({ classicCorrect: 3, records: { "survival:pop": 25 } });
+  assertEqual(notices(list, null), { seen: ["first", "survivor"], toasts: [{ icon: "award", title: "За прошлые игры", text: "Открыто 2 достижения" }] });
+  assertEqual(notices(evaluate({}), null), { seen: [], toasts: [] }, "новый игрок: молча запоминаем пустой список");
+  const next = notices(list, ["first"]);
+  assertEqual(next.seen, ["first", "survivor"]);
+  assertEqual(next.toasts, [{ icon: "heart", title: "Достижение открыто", text: "Выживший" }]);
+  assertEqual(notices(list, next.seen).toasts, [], "второй раз не показываем");
+  const many = evaluate({ classicCorrect: 1, all: { "mix-all": { free: { ...emptyStats(), won: 0, maxStreak: 20 } } }, records: { "survival:x": 20 }, classicBest: { hard: 10, expert: 10 } });
+  assertEqual(notices(many, null).toasts[0].text, "Открыто 5 достижений");
+  const one = evaluate({ classicCorrect: 1 });
+  assertEqual(notices(one, null).toasts[0].text, "Открыто 1 достижение");
 });

@@ -14,6 +14,7 @@ import { appleMusicUrl } from "./tracks.js";
 import { copyText, siteUrl } from "./share.js";
 import { icon, withIcon } from "./icons.js";
 import { $, show, showLoading, loadingNote, homeError } from "./ui.js";
+import { checkAchievements } from "./achievements-ui.js";
 
 const TRIES = GUESS_STEPS.length;
 const NB = "\u00a0";
@@ -370,7 +371,7 @@ function submit() {
   field.reset();
   render();
   const last = G.state.guesses[G.state.guesses.length - 1].type;
-  if (G.state.done) { say(G.state.won ? "Верно!" : "Попытки закончились"); openEnd(); return; }
+  if (G.state.done) { say(G.state.won ? "Верно!" : "Попытки закончились"); openEnd(); checkAchievements(); return; }
   say({ skip: "Пропуск. ", artist: "Исполнитель верный, песня другая. ", wrong: "Мимо! " }[last] +
     `Открыто ${seconds(openSeconds(G.state))}` + (isLastTry(G.state) ? ", последняя попытка" : ""));
 }

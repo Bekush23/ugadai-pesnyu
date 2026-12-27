@@ -136,3 +136,22 @@ export function playerStats(ctx) {
     survival: bestSurvival(records)
   };
 }
+
+/* ---- Уведомления об открытых достижениях ----
+   seen — о каких уже сказали; null — первый запуск версии с достижениями: заслуженное за прошлые
+   игры показываем одной сводкой, а не десятком уведомлений подряд → { seen, toasts: [{ icon, title, text }] } */
+const plural = (n, one, few, many) => {
+  const m10 = n % 10, m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+};
+export function notices(list, seen) {
+  const open = unlockedIds(list);
+  if (seen == null) {
+    const toasts = open.length
+      ? [{ icon: "award", title: "За прошлые игры", text: `Открыто ${open.length} ${plural(open.length, "достижение", "достижения", "достижений")}` }]
+      : [];
+    return { seen: open, toasts };
+  }
+  const fresh = newlyUnlocked(list, seen);
+  return { seen: [...seen, ...fresh.map(a => a.id)], toasts: fresh.map(a => ({ icon: a.icon, title: "Достижение открыто", text: a.title })) };
+}

@@ -33,7 +33,12 @@ const veteran = `localStorage.setItem("ugadai-pesnyu-guess-v1", ${JSON.stringify
   hits: { stats: vStats(3, [0, 2, 1, 0, 0]) }
 }))});
 localStorage.setItem("ugadai-pesnyu-records-v1", JSON.stringify({ all: 640, "survival:pop": 12 }));
-localStorage.setItem("ugadai-pesnyu-feats-v1", JSON.stringify({ classicBest: { hard: 7 }, seen: [] }));`;
+localStorage.setItem("ugadai-pesnyu-feats-v1", JSON.stringify({ classicBest: { hard: 7 } }));`;
+/* Шесть прошлых дней подряд сыграны: седьмой (сегодняшний) откроет «Неделю в эфире» поверх окна итогов */
+const sixDays = `(() => { const T = Math.floor(Date.now() / 864e5), days = {};
+  for (let d = T - 6; d < T; d++) days[d] = { day: d, guesses: [1,2,3,4,5].map(() => ({ type: "skip", song: null })), done: true, won: false, live: true };
+  localStorage.setItem("ugadai-pesnyu-guess-v1", JSON.stringify({ pop: { days } }));
+  localStorage.setItem("ugadai-pesnyu-feats-v1", JSON.stringify({ seen: [] })); })();`;
 const SCREENS = {
   home: { steps: [], full: true },
   daily: { steps: [openDaily], wait: 2500 },
@@ -59,7 +64,8 @@ const SCREENS = {
   expert: { reset: setClassic("rounds", "expert"), steps: playCat, wait: 5000 },
   ach: { reset: veteran, steps: [click("#ach-link")], full: true },
   achnew: { steps: [click("#ach-link")], full: true },
-  homevet: { reset: veteran, steps: [], full: true }
+  homevet: { reset: veteran, steps: [], wait: 900 },
+  toastend: { reset: sixDays, steps: [openDaily, `for (let i = 0; i < 5; i++) { document.getElementById("g-action")?.click(); }`], wait: 1200 }
 };
 const names = only === "all" ? Object.keys(SCREENS) : only.split(",");
 

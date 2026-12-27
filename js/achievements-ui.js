@@ -1,7 +1,7 @@
 /* Экран «Достижения» и строка о них на главном. Условия и прогресс — в achievements.js */
-import { evaluate, GROUPS } from "./achievements.js";
+import { evaluate, GROUPS, notices } from "./achievements.js";
 import { allGenreData } from "./guess-store.js";
-import { loadRecords, loadFeats, loadClassicCorrect } from "./storage.js";
+import { loadRecords, loadFeats, saveFeats, loadClassicCorrect } from "./storage.js";
 import { icon, withIcon } from "./icons.js";
 import { $ } from "./ui.js";
 
@@ -67,4 +67,50 @@ export function renderAchievements(list = currentAchievements()) {
     ul.append(...items.map(achRow));
     box.append(el("h3", "label", `${name} · ${n} / ${items.length}`), ul);
   }
+}
+
+/* ---- Уведомления внизу экрана ----
+   popover — чтобы быть поверх окна итогов (<dialog> в верхнем слое). Пока окно открыто, уведомление
+   живёт внутри него: остальная страница за модальным окном недоступна и для чтения с экрана */
+const TOAST_MS = 3800;
+const queue = [];
+let busy = false;
+// :modal и :popover-open знают не все браузеры — там querySelector/matches бросают ошибку
+const modal = () => { try { return document.querySelector("dialog[open]:modal"); } catch { return null; } };
+const isOpen = t => { try { return t.matches(":popover-open"); } catch { return false; } };
+
+function place(t) {
+  const host = modal() || document.body;
+  if (t.parentElement !== host) {
+    if (isOpen(t)) t.hidePopover();
+    host.append(t);
+  }
+}
+function next() {
+  const t = $("toast"), item = queue.shift();
+  if (!item) { busy = false; return; }
+  busy = true;
+  const ic = el("span", "toast-ic");
+  ic.append(icon(item.icon));
+  const tx = el("span", "toast-tx");
+  tx.append(el("span", "toast-title", item.title), el("b", "", item.text));
+  t.replaceChildren(ic, tx);
+  place(t);
+  t.classList.remove("show");
+  if (t.showPopover && !isOpen(t)) t.showPopover();
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("show")));
+  setTimeout(() => {
+    t.classList.remove("show");
+    setTimeout(() => { if (isOpen(t)) t.hidePopover(); next(); }, 250);
+  }, TOAST_MS);
+}
+
+/* Проверить достижения после сохранения игры: новые — в уведомления → текущий список */
+export function checkAchievements() {
+  const list = currentAchievements(), feats = loadFeats();
+  const { seen, toasts } = notices(list, feats.seen);
+  if (seen.length !== (feats.seen || []).length || feats.seen == null) saveFeats({ ...feats, seen });
+  queue.push(...toasts);
+  if (!busy && queue.length) next();
+  return list;
 }
