@@ -1,27 +1,33 @@
 <!DOCTYPE html>
-<!-- Исходник картинки для ссылок. PNG из него делает tools/make-images.sh -->
+<!-- Исходник картинки для ссылок (1200×630). PNG из него делает tools/make-images.sh. Цвета — из style.css -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;600&family=Unbounded:wght@800&display=block">
 <style>
+  :root{--bg:#F3EDE2;--card:#FAF6EF;--soft:#ECE5D9;--line:#CFC6B8;--text:#1A1714;--muted:#6B635A;--accent:#FF4F1F;--ink:#1A1714}
   *{box-sizing:border-box;margin:0}
   body{
-    width:1200px;height:630px;overflow:hidden;padding:76px 84px 70px;color:#f6f0ff;
-    font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;
-    background:radial-gradient(900px 560px at 0 -10%,rgba(255,46,147,.42),transparent 65%),
-      radial-gradient(800px 520px at 108% 0,rgba(25,227,255,.24),transparent 62%),
-      radial-gradient(900px 520px at 55% 125%,rgba(138,61,255,.55),transparent 65%),#0b0614;
+    width:1200px;height:630px;overflow:hidden;position:relative;padding:72px 84px 66px;color:var(--text);background:var(--bg);
+    font-family:"Onest",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;
   }
-  h1{font-size:138px;font-weight:900;letter-spacing:-.01em;line-height:1.05}
-  p{font-size:46px;font-weight:600;margin-top:18px;color:#d9cdee}
-  .bars{margin-top:auto;display:flex;gap:12px;align-items:flex-end}
-  .bars div{display:flex;flex-direction:column;gap:14px;font-size:30px;font-weight:700;color:#a99bc4}
-  .bars i{display:block;height:64px;border-radius:16px;background:rgba(255,255,255,.13)}
-  .bars .on{color:#fff}
-  .bars .on i{background:linear-gradient(135deg,#ff2e93,#8a3dff)}
+  /* Пластинка справа, частично за краем: диск, бороздки, оранжевое «яблочко» и отверстие */
+  .disc{position:absolute;right:-150px;top:-120px;width:560px;height:560px;border-radius:50%;background:var(--ink)}
+  .disc::before{content:"";position:absolute;inset:26px;border-radius:50%;
+    background:repeating-radial-gradient(circle,transparent 0 9px,#3a342e 9px 10px)}
+  .disc::after{content:"";position:absolute;inset:190px;border-radius:50%;background:var(--accent)}
+  .hole{position:absolute;right:122px;top:152px;width:16px;height:16px;border-radius:50%;background:var(--bg)}
+  h1{position:relative;font-family:"Unbounded",system-ui,sans-serif;font-size:104px;font-weight:800;letter-spacing:-.025em;line-height:1.02;max-width:760px}
+  p{position:relative;font-size:40px;font-weight:500;margin-top:22px;color:var(--muted)}
+  .bars{position:relative;margin-top:auto;display:flex;gap:12px;align-items:flex-end}
+  .bars div{display:flex;flex-direction:column;gap:12px;font-size:28px;font-weight:600;color:var(--muted)}
+  .bars i{display:block;height:56px;border-radius:12px;background:var(--card);border:2px solid var(--line)}
+  .bars .on{color:var(--text)}
+  .bars .on i{background:var(--accent);border-color:var(--accent)}
 </style>
 </head>
 <body>
+  <div class="disc"></div><div class="hole"></div>
   <h1>Угадай песню</h1>
   <p>Узнаете хит по 0,1 секунды?</p>
   <!-- Шаги «Песен дня» (GUESS_STEPS в js/config.js): отрывок растёт с каждой попыткой -->

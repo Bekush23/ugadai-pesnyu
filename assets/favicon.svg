@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ff2e93"/><stop offset=".55" stop-color="#8a3dff"/><stop offset="1" stop-color="#19e3ff"/>
-    </linearGradient>
-  </defs>
-  <rect id="bg" width="64" height="64" rx="15" fill="url(#g)"/>
-  <g fill="#fff">
-    <rect x="11" y="25" width="9" height="14" rx="4.5"/>
-    <rect x="25" y="12" width="9" height="40" rx="4.5"/>
-    <rect x="39" y="20" width="9" height="24" rx="4.5"/>
-    <circle cx="54" cy="32" r="3.6"/>
+  <!-- «Винил»: пластинка на тёплом фоне. Цвета — из style.css (--bg, --ink, --accent) -->
+  <rect id="bg" width="64" height="64" rx="15" fill="#F3EDE2"/>
+  <g id="art">
+    <circle cx="32" cy="32" r="25" fill="#1A1714"/>
+    <g fill="none" stroke="#6B635A" stroke-width="1">
+      <circle cx="32" cy="32" r="20.5"/>
+      <circle cx="32" cy="32" r="16.5"/>
+    </g>
+    <circle cx="32" cy="32" r="9.5" fill="#FF4F1F"/>
+    <circle cx="32" cy="32" r="2.4" fill="#F3EDE2"/>
   </g>
 </svg>
