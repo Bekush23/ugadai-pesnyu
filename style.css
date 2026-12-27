@@ -482,3 +482,30 @@
   @media (max-width:420px){ #snd-vol{display:none} } /* на телефоне громкость — кнопками устройства */
   @media (max-width:360px){ .brand{font-size:16px;gap:8px} .daily-title{font-size:23px} .card{padding:12px} }
   .d-hint-chart{margin:0;padding:14px;border-radius:12px;border:1.5px dashed var(--line);color:var(--muted);font-size:14px;line-height:1.4;text-align:center}
+
+/* ===== Достижения ===== */
+.tally-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:0 2px 12px}
+.tally-row .tally{margin:0}
+.ach-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 8px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ach-chip:hover{border-color:var(--ink)}
+.ach-chip .i{width:16px;height:16px}
+.ach-chip b{font-variant-numeric:tabular-nums}
+#ach-groups > .label:first-child{margin-top:14px}
+.ach-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ach{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:var(--radius);background:var(--card);border:1px solid var(--ink)}
+/* Закрытые — бледные: без заливки, пунктир, приглушённый текст (контраст --muted на фоне — 5:1) */
+.ach:not(.done){background:transparent;border:1px dashed var(--line)}
+.ach-ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--muted)}
+.ach.done .ach-ic{background:var(--ink);color:var(--on-ink)}
+.ach-ic .i{width:20px;height:20px}
+.ach-tx{flex:1;min-width:0;display:grid;gap:3px}
+.ach-title{font-family:var(--f-head);font-size:15px;font-weight:700;line-height:1.2}
+.ach:not(.done) .ach-title{color:var(--muted)}
+.ach-desc{font-size:13px;color:var(--muted);line-height:1.35}
+.ach-state{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ach.done .ach-state{color:var(--good)}
+.ach-state .i{width:14px;height:14px}
+.ach-prog{display:flex;align-items:center;gap:10px;margin-top:5px}
+.ach-bar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.ach-bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.ach-num{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}

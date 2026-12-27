@@ -5,6 +5,7 @@ import { buildCategoryPool, buildArtistPool } from "./catalog.js";
 import { ItunesError } from "./itunes.js";
 import { loadRecords, saveRecords, loadPlayed, savePlayed, loadClassic, saveClassic, addClassicCorrect, loadFeats, saveFeats } from "./storage.js";
 import { applyClassicBest } from "./achievements.js";
+import { renderAchievements, renderAchievementsLink } from "./achievements-ui.js";
 import { beginGame, rememberRound } from "./played.js";
 import { LEVEL_IDS, clipStart } from "./levels.js";
 import { createSurvival, isSurvival, survivalClip, loseLifeIf, nextSurvivalRound, survivedRounds, applySurvivalRecord, shareSurvivalText } from "./survival.js";
@@ -92,6 +93,7 @@ function goHome() {
   renderGuessCard(goHome);
   withIcon($("free-go"), "chevron-right", freeSummary(), { after: true });
   withIcon($("classic-go"), "chevron-right", ui.classicLabel(classic), { after: true });
+  renderAchievementsLink();
   ui.homeError("");
   ui.show("scr-home");
 }
@@ -337,7 +339,8 @@ function goArtist() {
 $("free-card").onclick = () => showFree(goHome);
 $("classic-card").onclick = goClassic;
 $("artist-row").onclick = goArtistScreen;
-for (const id of ["free-back", "cl-back", "ar-back"]) $(id).onclick = goHome;
+$("ach-link").onclick = () => { renderAchievements(); ui.show("scr-ach"); };
+for (const id of ["free-back", "cl-back", "ar-back", "ach-back"]) $(id).onclick = goHome;
 $("rv-next").onclick = goNext;
 $("quit").onclick = () => { stopRound(); game = null; goHome(); };
 $("res-again").onclick = () => { if (game) startGame(game.mode); };

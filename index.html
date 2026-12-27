@@ -48,7 +48,10 @@
 
   <!-- Главный экран: песни дня крупно, дальше два режима и игра по артисту. Все переключатели — на экранах режимов -->
   <section class="screen active" id="scr-home">
-    <p class="tally" id="home-tally"></p>
+    <div class="tally-row">
+      <p class="tally" id="home-tally"></p>
+      <button class="ach-chip" id="ach-link"></button>
+    </div>
 
     <section class="daily" aria-labelledby="daily-title">
       <div class="groove" aria-hidden="true"></div>
@@ -125,6 +128,14 @@
     <div class="g-mode cl-level" id="ar-level" role="group" aria-labelledby="ar-level-label"></div>
     <p class="cl-desc" id="ar-desc"></p>
     <div class="err"></div>
+  </section>
+
+  <!-- Достижения: считаются из сохранённой статистики, см. js/achievements.js -->
+  <section class="screen" id="scr-ach">
+    <div class="hud"><button class="chip back" id="ach-back" data-icon="arrow-left" aria-label="В меню">Меню</button></div>
+    <h2 class="scr-title">Достижения</h2>
+    <p class="scr-sub" id="ach-sum"></p>
+    <div id="ach-groups"></div>
   </section>
 
   <!-- Угадывание по попыткам: песни дня по жанрам -->

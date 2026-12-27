@@ -91,12 +91,17 @@ export const ACHIEVEMENTS = [
   { id: "expert", icon: "graduation-cap", title: "Эксперт", desc: `Классика ${ROUNDS} из ${ROUNDS} на уровне «Эксперт»`, goal: ROUNDS, get: c => c.classicBest?.expert || 0 }
 ];
 
+/* Разделы экрана «Достижения» */
+export const GROUPS = [["daily", "Песни дня"], ["genre", "Жанры"], ["classic", "Классика"]];
+const CLASSIC_IDS = ["flawless", "survivor", "expert"];
+export const groupOf = id => id.startsWith("genre-") ? "genre" : CLASSIC_IDS.includes(id) ? "classic" : "daily";
+
 /* Достижения с прогрессом: value не больше goal, done — открыто */
 export function evaluate(ctx) {
   const c = { all: {}, records: {}, classicBest: {}, classicCorrect: 0, ...ctx };
   return ACHIEVEMENTS.map(({ get, ...a }) => {
     const value = Math.min(a.goal, Math.max(0, Math.floor(get(c) || 0)));
-    return { ...a, value, done: value >= a.goal };
+    return { ...a, group: groupOf(a.id), value, done: value >= a.goal };
   });
 }
 export const unlockedIds = list => list.filter(a => a.done).map(a => a.id);

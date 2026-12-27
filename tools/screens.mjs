@@ -26,6 +26,14 @@ const setClassic = (mode, level) => `localStorage.setItem("ugadai-pesnyu-classic
 const waitFor = (sel, ms = 15000) => `new Promise(ok => { const end = Date.now() + ${ms}; const t = setInterval(() => { if (document.querySelector(${JSON.stringify(sel)}) || Date.now() > end) { clearInterval(t); ok(true); } }, 100); })`;
 const openDaily = click("#daily-play") + click("#daily-card") + waitFor("#scr-guess.active");
 const playCat = [click("#classic-card"), click("#cats .cat") + waitFor("#scr-game.active")];
+/* Игрок с историей: часть достижений открыта, у части есть прогресс */
+const vStats = (won, dist) => ({ played: won, won, streak: 0, maxStreak: 0, dist, lastWonDay: null, lastDay: null });
+const veteran = `localStorage.setItem("ugadai-pesnyu-guess-v1", ${JSON.stringify(JSON.stringify({
+  rock: { stats: vStats(4, [1, 1, 2, 0, 0]), free: { ...vStats(14, [2, 3, 4, 3, 2]), maxStreak: 6 } },
+  hits: { stats: vStats(3, [0, 2, 1, 0, 0]) }
+}))});
+localStorage.setItem("ugadai-pesnyu-records-v1", JSON.stringify({ all: 640, "survival:pop": 12 }));
+localStorage.setItem("ugadai-pesnyu-feats-v1", JSON.stringify({ classicBest: { hard: 7 }, seen: [] }));`;
 const SCREENS = {
   home: { steps: [], full: true },
   daily: { steps: [openDaily], wait: 2500 },
@@ -48,7 +56,10 @@ const SCREENS = {
         await sleep(150);
       }
     })()`], full: true },
-  expert: { reset: setClassic("rounds", "expert"), steps: playCat, wait: 5000 }
+  expert: { reset: setClassic("rounds", "expert"), steps: playCat, wait: 5000 },
+  ach: { reset: veteran, steps: [click("#ach-link")], full: true },
+  achnew: { steps: [click("#ach-link")], full: true },
+  homevet: { reset: veteran, steps: [], full: true }
 };
 const names = only === "all" ? Object.keys(SCREENS) : only.split(",");
 
